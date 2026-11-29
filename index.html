@@ -2799,8 +2799,15 @@ function stIsQuotedLine(q) {
   var afterChar = after.slice(0, 1);
   // 空格前后没有字符时 beforeChar/afterChar 是空字符串 ''——JS 里 ''.indexOf('') 恒等于 0，
   // 不加这个非空判断会导致所有句首/句尾就是空格的题（A/C/D 型）被误判成引号题，从而错误地区分大小写
-  return (beforeChar !== '' && quoteChars.indexOf(beforeChar) !== -1) ||
-         (afterChar !== '' && quoteChars.indexOf(afterChar) !== -1);
+  // 直撇号 ' 和弯撇号 ’ 既可能是单引号，也可能是所有格撇号（The students' ___ / The boys’ ___）。
+  // 紧贴在字母后面的（students'）是所有格，不算引号；同理 ___'s 里的撇号后面紧跟字母，也是所有格。
+  var ambiguous = '\'’';
+  var isLetter = function(ch){ return /[A-Za-z]/.test(ch || ''); };
+  var beforeIsQuote = beforeChar !== '' && quoteChars.indexOf(beforeChar) !== -1 &&
+    !(ambiguous.indexOf(beforeChar) !== -1 && isLetter(before.slice(-2, -1)));
+  var afterIsQuote = afterChar !== '' && quoteChars.indexOf(afterChar) !== -1 &&
+    !(ambiguous.indexOf(afterChar) !== -1 && isLetter(after.charAt(1)));
+  return beforeIsQuote || afterIsQuote;
 }
 
 function parseNumberedAnswers(text, pattern) {
