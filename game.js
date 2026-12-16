@@ -41,6 +41,8 @@
   .sea-dot{width:44px;height:44px;border-radius:50%;border:4px solid #fff;cursor:pointer;box-shadow:0 0 0 1px #d9d6ea}
   .sea-dot.sea-on{border-color:#211747!important}
   .sea-style{flex:1;min-height:46px;border:3px solid #e8e5f0;border-radius:12px;background:#fff;font:600 13px 'Outfit',sans-serif;color:#211747;cursor:pointer}
+  .sea-label{font-size:13px;font-weight:800}
+  .sea-nick{min-height:48px;border:3px solid #e8e5f0;border-radius:12px;padding:0 14px;font:700 16px 'Outfit',sans-serif;color:#211747;background:#fff}
   .sea-err{color:#be123c;font-size:13px;text-align:center}
   .sea-toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:500;background:#f47920;color:#fff;font-weight:800;font-size:17px;border-radius:99px;padding:10px 22px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:seaPop .35s ease-out}
   @keyframes seaPop{from{opacity:0;transform:translateX(-50%) scale(.6)}}`;
@@ -71,13 +73,13 @@
     if(!last){el.innerHTML='';return;}
     const e=last.energy, lv=levelOf(e), next=LEVELS[lv], prev=LEVELS[lv-1], pet=last.pet;
     const pct=next?Math.round((e-prev)/(next-prev)*100):100;
-    const name=pet?PET_META[pet.species].name:'';
+    const name=pet?stEscapeHtml(pet.nickname||PET_META[pet.species].name):'';
     const picks=['fish','shark','octopus','jellyfish','manta'].map(k=>`<button type="button" class="sea-kind" data-pick="${k}"><span>${art(k,k==='shark'?1:0,0)}</span>${PET_META[k].name.replace('Hammerhead','Shark')}</button>`).join('');
     el.innerHTML=`<div class="sea-card">
       ${pet?`<div class="sea-top">
         <div class="sea-pet">${art(pet.species,pet.colour,pet.style)}</div>
         <div><div class="sea-name">${name}</div>
-          <div style="font-size:13px;font-weight:700">Level ${lv}</div>
+          <div style="font-size:13px;font-weight:700">${pet.nickname?PET_META[pet.species].name+' \u00B7 ':''}Level ${lv}</div>
           ${lv<3?'<span class="sea-shield">New player: protected until Level 3</span>':''}</div>
       </div>`:`<div class="sea-choose"><div class="sea-name">Tap to choose your Sea Buddy</div><div class="sea-kinds">${picks}</div></div>`}
       <div class="sea-body">
@@ -112,6 +114,13 @@
         if(d.cards>last.cards) gains.push('\u{1F988} +'+(d.cards-last.cards)+' attack card!');
         if(gains.length) toast(gains.join('  '));
       }
+      if(d.pet){
+        try{
+          const r=await sbFetch('game_pets?select=nickname&user_id=eq.'+user);
+          d.pet.nickname=(r&&r[0]&&r[0].nickname)||'';
+        }catch(e){ console.warn('buddy name failed',e); }
+        if(!currentUser||currentUser.id!==user)return null;
+      }
       last=d;render();
       return d;
     }catch(e){ console.warn('game failed',e); return null; }
@@ -121,7 +130,7 @@
 
   function openChooser(kind){
     const p=last&&last.pet;
-    pick={species:p?p.species:(kind||'shark'),colour:p?p.colour:((kind||'shark')==='shark'?1:0),style:p?p.style:0};
+    pick={species:p?p.species:(kind||'shark'),colour:p?p.colour:((kind||'shark')==='shark'?1:0),style:p?p.style:0,name:(p&&p.nickname)||''};
     const m=document.createElement('div');
     m.className='sea-modal';m.id='sea-modal';
     document.body.appendChild(m);
@@ -138,21 +147,30 @@
       <div class="sea-view">${art(pick.species,pick.colour,pick.style)}</div>
       <div class="sea-sw">${meta.colours.map((c,i)=>`<button type="button" class="sea-dot${i===pick.colour?' sea-on':''}" data-c="${i}" aria-label="${c[0]}" style="background:${c[1]}"></button>`).join('')}</div>
       ${meta.styles.length?`<div class="sea-btns">${meta.styles.map((s,i)=>`<button type="button" class="sea-style${i===pick.style?' sea-on':''}" data-s="${i}">${s}</button>`).join('')}</div>`:''}
-      <div class="sea-err" id="sea-err"></div>
+      <label class="sea-label" for="sea-nick">Name your buddy</label>
+      <input id="sea-nick" class="sea-nick" maxlength="12" autocomplete="off" placeholder="${meta.name}" value="${stEscapeHtml(pick.name)}">
+      <div class="sea-err" id="sea-err" role="alert"></div>
       <div class="sea-btns"><button type="button" class="sea-btn" id="sea-save" style="background:#5b41ec;box-shadow:0 3px 0 #3d28b8">This is my Sea Buddy</button></div>
     </div>`;
     m.querySelector('.sea-sheet').scrollTop=top;
     m.querySelector('.sea-x').onclick=closeChooser;
-    m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{pick={species:b.dataset.k,colour:pick.colour,style:0};drawChooser();});
+    m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{pick={species:b.dataset.k,colour:pick.colour,style:0,name:pick.name};drawChooser();});
     m.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{pick.colour=+b.dataset.c;drawChooser();});
     m.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{pick.style=+b.dataset.s;drawChooser();});
+    document.getElementById('sea-nick').oninput=e=>{pick.name=e.target.value;};
     document.getElementById('sea-save').onclick=save;
   }
   async function save(){
-    const btn=document.getElementById('sea-save'); btn.disabled=true;
+    const btn=document.getElementById('sea-save');
+    const nick=pick.name.trim().replace(/\s+/g,' ');
+    if(nick && !/^[\p{L}\p{N} '_-]{1,12}$/u.test(nick)){
+      document.getElementById('sea-err').textContent='Use letters and numbers only, up to 12.';
+      return;
+    }
+    btn.disabled=true;
     try{
       await sbFetch('game_pets?on_conflict=user_id',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
-        body:{user_id:currentUser.id,species:pick.species,colour:pick.colour,style:pick.style,updated_at:new Date().toISOString()}});
+        body:{user_id:currentUser.id,species:pick.species,colour:pick.colour,style:pick.style,nickname:nick||null,updated_at:new Date().toISOString()}});
       closeChooser();
       await refresh();
     }catch(e){
