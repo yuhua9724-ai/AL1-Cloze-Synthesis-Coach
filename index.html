@@ -1063,18 +1063,6 @@ async function loadDailyProgress(){
   }catch(e){console.error('Progress load error',e);}
 }
 
-// 交卷后告诉学生这次有没有拿到能量
-async function clozeEnergyLine(before){
-  if(!before) return '';
-  const after = await Game.refresh();
-  if(!after) return '';
-  const got = after.energy - before.energy;
-  const text = got > 0
-    ? '\u26A1 +' + got + ' energy for your Sea Buddy!'
-    : 'No energy this time. Energy is for your first try at a passage: 8 of 15 gives +5, 10 of 15 gives +10.';
-  return '<div style="font-size:14px;font-weight:700;color:#b9570f;margin:-6px 0 14px;">' + text + '</div>';
-}
-
 // 进度不再另外存一份 —— 作答流水本身就是进度。
 // 这里只负责把画面刷新一次。
 async function saveDailyProgress(){
@@ -3012,6 +3000,9 @@ async function markDBAnswers(studentAnswer, type) {
       Object.entries(bySentence).forEach(([sentence, blanks]) => saveWrongClozeGroup(sentence, blanks, p.id));
     }
     const _wasRedo = !!redoingWrongMistakeId;
+    // 游戏：交卷前先记下能量，以及这篇是不是第一次做
+    const _petBefore = window.Game ? await Game.refresh() : null;
+    const _firstTry = window.Game ? await Game.firstTry('cloze', [p.id]) : false;
     if (redoingWrongMistakeId) {
       if (wrongCount < 8) {
         try {
@@ -3020,7 +3011,6 @@ async function markDBAnswers(studentAnswer, type) {
       }
       redoingWrongMistakeId = null;
     }
-    const _petBefore = window.Game ? await Game.refresh() : null;
     await logAttempts(keys.map(k=>({
       question_type:'cloze', source_id:p.id||null, blank_no:parseInt(k,10)||null,
       question_text:(p.title||''), correct_answer:toAnswerList(answers[k]).join(' / '),
@@ -3034,7 +3024,7 @@ async function markDBAnswers(studentAnswer, type) {
     // 题库对学生只读，used_count 不再由前端更新
     const scoreColor = wrongCount === 0 ? '#10b981' : '#e0245e';
     const scoreHtml = `<div style="font-weight:700;font-size:16px;color:${scoreColor};margin-bottom:14px;">Score: ${correct}/${keys.length}</div>`
-      + (_wasRedo ? '' : await clozeEnergyLine(_petBefore));
+      + (window.Game ? await Game.clozeTip(_petBefore, {correct, total:keys.length, redo:_wasRedo, firstTry:_firstTry}) : '');
     const passageHtml = renderInlinePassage(p, answers, explanations, studentMap, keys);
     chatHistory.push({ role: 'assistant', content: `Score: ${correct}/${keys.length}` });
     const _bub = window._clozeSubmitBubble;
@@ -3465,6 +3455,10 @@ async function submitOneST(btn) {
     const msg = `**Set complete! Score: ${stCorrect}/${currentDBQuestions.length}** 🎉`;
     addMessage('ai', msg);
     chatHistory.push({ role: 'assistant', content: msg });
+    if(window.Game){
+      const tip = await Game.setTip(currentDBQuestions.map(x=>x.id), stCorrect);
+      if(tip) addHTMLMessage(tip);
+    }
     incrementProgress('synthesis', currentDBQuestions.length, stCorrect);
     await loadDailyProgress();
     checkWeeklyBadge();

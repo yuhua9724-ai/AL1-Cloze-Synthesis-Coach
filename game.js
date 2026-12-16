@@ -41,6 +41,8 @@
   .sea-dot{width:44px;height:44px;border-radius:50%;border:4px solid #fff;cursor:pointer;box-shadow:0 0 0 1px #d9d6ea}
   .sea-dot.sea-on{border-color:#211747!important}
   .sea-style{flex:1;min-height:46px;border:3px solid #e8e5f0;border-radius:12px;background:#fff;font:600 13px 'Outfit',sans-serif;color:#211747;cursor:pointer}
+  .sea-tip{background:#fff4e8;border:2px solid #f47920;border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px;line-height:1.5;color:#211747;display:flex;flex-direction:column;gap:10px}
+  .sea-tip .sea-btn{flex:none}
   .sea-label{font-size:13px;font-weight:800}
   .sea-nick{min-height:48px;border:3px solid #e8e5f0;border-radius:12px;padding:0 14px;font:700 16px 'Outfit',sans-serif;color:#211747;background:#fff}
   .sea-err{color:#be123c;font-size:13px;text-align:center}
@@ -180,5 +182,40 @@
     }
   }
 
-  window.Game={refresh, reset(){ last=null;lastUser=null;closeChooser();render(); }};
+  // 这些题是不是第一次做（交卷前查 cloze；S&T 做完后查，应该刚好每题一条）
+  async function attemptsFor(type,ids){
+    return sbFetch('attempts?select=source_id&user_id=eq.'+currentUser.id+'&question_type=eq.'+type+'&source_id=in.('+ids.join(',')+')');
+  }
+  async function firstTry(type,ids){
+    try{ return (await attemptsFor(type,ids)).length===0; }catch(e){ console.warn('first try check failed',e); return false; }
+  }
+
+  function box(text,button){
+    return '<div class="sea-tip"><div>'+text+'</div>'+(button?'<button type="button" class="sea-btn" onclick="showTab(\'mistakes\')">'+button+' \u2192</button>':'')+'</div>';
+  }
+
+  async function clozeTip(before,r){
+    if(!before) return '';
+    const after=await refresh();
+    if(!after) return '';
+    const got=after.energy-before.energy, wrong=r.total-r.correct;
+    if(r.redo){
+      if(wrong>=8) return box('<b>Oops! Not fixed yet.</b> Get 8 of 15 to clear this passage. Read the explanations, then try again.','Back to My Mistakes');
+      return got>0 ? box('<b>\u26A1 +'+got+' energy for fixing your mistakes!</b>') : '';
+    }
+    if(got>0) return box('<b>\u26A1 +'+got+' energy for your Sea Buddy!</b>'+(wrong&&r.firstTry?' Fix your mistakes to get <b>+5 more</b>.':''), wrong&&r.firstTry?'Fix my mistakes':'');
+    if(r.firstTry) return box('<b>Oops! '+r.correct+' of '+r.total+', no energy yet.</b> You can still get <b>+5</b>: redo this passage in My Mistakes and get 8 of 15.','Fix it and earn +5');
+    return box('<b>Oops! No energy this time.</b> You have done this passage before. Try a new one.');
+  }
+
+  async function setTip(ids,correct){
+    const total=ids.length;
+    if(total!==5 || correct===total) return '';
+    let first=false;
+    try{ first=(await attemptsFor('synthesis',ids)).length===total; }catch(e){ console.warn('first try check failed',e); }
+    if(!first) return '';
+    return box((correct>=4?'<b>You got an attack card!</b> ':'<b>Oops! No attack card this time</b> (you need 4 of 5). ')+'Fix your mistakes to get <b>+5 energy</b>.','Fix it and earn +5');
+  }
+
+  window.Game={firstTry, clozeTip, setTip, refresh, reset(){ last=null;lastUser=null;closeChooser();render(); }};
 })();
