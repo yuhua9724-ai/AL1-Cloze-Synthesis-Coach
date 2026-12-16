@@ -35,8 +35,8 @@
   .sea-kind{flex:1;min-width:0;height:84px;background:#fff;border:3px solid #e8e5f0;border-radius:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:800 11px 'Outfit',sans-serif;color:#211747;padding:2px}
   .sea-kind span{width:54px;height:44px;display:flex;background:#2a93c9;border-radius:10px;padding:3px}
   .sea-on{border-color:#5b41ec!important}
-  .sea-view{height:200px;border-radius:20px;background:linear-gradient(180deg,#4fc3e8,#1e7fb8);display:flex;align-items:center;justify-content:center;padding:12px}
-  .sea-view>*{max-width:260px;max-height:176px}
+  .sea-view{height:150px;flex:none;border-radius:20px;background:linear-gradient(180deg,#4fc3e8,#1e7fb8);display:flex;align-items:center;justify-content:center;padding:12px}
+  .sea-view>*{max-width:260px;max-height:130px}
   .sea-sw{display:flex;justify-content:space-around}
   .sea-dot{width:44px;height:44px;border-radius:50%;border:4px solid #fff;cursor:pointer;box-shadow:0 0 0 1px #d9d6ea}
   .sea-dot.sea-on{border-color:#211747!important}
@@ -145,10 +145,10 @@
       <div class="sea-head"><span>My Sea Buddy</span><button type="button" class="sea-x" aria-label="Close">✕</button></div>
       <div class="sea-kinds">${['fish','shark','octopus','jellyfish','manta'].map(k=>`<button type="button" class="sea-kind${k===pick.species?' sea-on':''}" data-k="${k}"><span>${art(k,k==='shark'?1:0,0)}</span>${PET_META[k].name.replace('Hammerhead','Shark')}</button>`).join('')}</div>
       <div class="sea-view">${art(pick.species,pick.colour,pick.style)}</div>
-      <div class="sea-sw">${meta.colours.map((c,i)=>`<button type="button" class="sea-dot${i===pick.colour?' sea-on':''}" data-c="${i}" aria-label="${c[0]}" style="background:${c[1]}"></button>`).join('')}</div>
-      ${meta.styles.length?`<div class="sea-btns">${meta.styles.map((s,i)=>`<button type="button" class="sea-style${i===pick.style?' sea-on':''}" data-s="${i}">${s}</button>`).join('')}</div>`:''}
       <label class="sea-label" for="sea-nick">Name your buddy</label>
       <input id="sea-nick" class="sea-nick" maxlength="12" autocomplete="off" placeholder="${meta.name}" value="${stEscapeHtml(pick.name)}">
+      <div class="sea-sw">${meta.colours.map((c,i)=>`<button type="button" class="sea-dot${i===pick.colour?' sea-on':''}" data-c="${i}" aria-label="${c[0]}" style="background:${c[1]}"></button>`).join('')}</div>
+      ${meta.styles.length?`<div class="sea-btns">${meta.styles.map((s,i)=>`<button type="button" class="sea-style${i===pick.style?' sea-on':''}" data-s="${i}">${s}</button>`).join('')}</div>`:''}
       <div class="sea-err" id="sea-err" role="alert"></div>
       <div class="sea-btns"><button type="button" class="sea-btn" id="sea-save" style="background:#5b41ec;box-shadow:0 3px 0 #3d28b8">This is my Sea Buddy</button></div>
     </div>`;
