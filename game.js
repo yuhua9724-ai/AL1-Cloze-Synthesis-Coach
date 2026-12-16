@@ -18,6 +18,11 @@
   .sea-bar{height:18px;border-radius:9px;background:#dcd8f3;overflow:hidden}
   .sea-bar div{height:100%;border-radius:9px;background:linear-gradient(90deg,#5b41ec,#9b7bff)}
   .sea-next{font-size:13px;line-height:1.5}
+  .sea-earn-title{font-size:13px;font-weight:800;color:#5b41ec}
+  .sea-earn{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px;width:100%;text-align:left;border:2px solid #5b41ec;border-radius:14px;background:#f3f1ff;color:#211747;padding:8px 14px;font:400 14px 'Outfit',sans-serif;cursor:pointer}
+  .sea-earn b,.sea-earn small{display:block}
+  .sea-earn small{font-size:12px;margin-top:2px}
+  .sea-earn>span:last-child{font-size:26px;font-weight:800;color:#5b41ec}
   .sea-btns{display:flex;gap:8px}
   .sea-btn{flex:1;min-height:46px;border:0;border-radius:12px;color:#fff;font:800 15px 'Outfit',sans-serif;cursor:pointer;background:#f47920;box-shadow:0 3px 0 #b9570f}
   .sea-btn.sea-soon{background:#a9a6bd;box-shadow:none;cursor:default}
@@ -78,14 +83,19 @@
       <div class="sea-body">
         <div class="sea-row"><span>⚡ Energy</span><span style="color:#5b41ec">${next?e+' / '+next+' to Level '+(lv+1):e+' (top level)'}</span></div>
         <div class="sea-bar" role="progressbar" aria-label="Energy" aria-valuenow="${e}" aria-valuemin="${prev}" aria-valuemax="${next||e}"><div style="width:${pct}%"></div></div>
-        <div class="sea-next">Next: on a new Cloze passage, get <b>10 of 15</b> for <b>+10</b> (8 gives +5).<br>
-          Attack cards: <b>${last.cards}</b>. Get <b>4 of 5</b> in an S&amp;T set to earn one.</div>
+        <div class="sea-earn-title">Earn energy now</div>
+        <button type="button" class="sea-earn" data-go="cloze"><span><b>\u{1F4DD} Do a Cloze passage</b><small>New passage: 10 of 15 = +10, 8 of 15 = +5</small></span><span>\u203A</span></button>
+        <button type="button" class="sea-earn" data-go="synthesis"><span><b>\u{1F504} Do a Synthesis set</b><small>4 of 5 = +1 attack card (you have ${last.cards})</small></span><span>\u203A</span></button>
+        <button type="button" class="sea-earn" data-go="mistakes"><span><b>\u{1F6E0}\uFE0F Fix My Mistakes</b><small>Fix them all for one passage or set = +5</small></span><span>\u203A</span></button>
         <div class="sea-btns">
           ${pet?'<button type="button" class="sea-btn" id="sea-open">My Sea Buddy</button>':''}
-          <button type="button" class="sea-btn sea-soon" disabled>Ocean opens soon</button>
         </div>
       </div></div>`;
     const open=document.getElementById('sea-open'); if(open)open.onclick=()=>openChooser();
+    el.querySelectorAll('[data-go]').forEach(btn=>btn.onclick=()=>{
+      const to=btn.dataset.go;
+      if(to==='mistakes') showTab('mistakes'); else selectTopicById(to);
+    });
     el.querySelectorAll('[data-pick]').forEach(btn=>btn.onclick=()=>openChooser(btn.dataset.pick));
   }
 
