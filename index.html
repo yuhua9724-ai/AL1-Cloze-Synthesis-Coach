@@ -1551,8 +1551,8 @@ function tryWrongFillInMulti(id) {
   const feedback = document.getElementById('wfeedback-' + id);
   const hintBox = document.getElementById('whint-' + id);
   if (!card || !feedback || !blanksArr.length) return;
-  const firstInput = document.getElementById('wretry-' + id + '-' + blanksArr[0].blank_num);
-  if (firstInput && firstInput.disabled) return; // prevent double-trigger
+  const checkBtn = card.querySelector('.wrong-retry-btn');
+  if (checkBtn && checkBtn.disabled) return; // prevent double-trigger（不能看第一个空：答对后它一直锁着）
   let allCorrect = true;
   const wrongOnes = [];
   const hints = [];
