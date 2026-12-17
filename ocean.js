@@ -1,0 +1,228 @@
+// AL1 Ocean Game, step 2: the ocean page, Roby NPCs, biting, healing, shields and skills.
+// All rules are checked by the database (ocean_state / ocean_attack).
+(function(){
+  const NPC={"titan": "<svg width=\"128\" height=\"96\" viewBox=\"14 10 222 166\" style=\"display:block;overflow:visible\" role=\"img\" aria-label=\"Roby Titan\"><g class=\"tp tTail TTail\"><path d=\"M62 100 L18 62 Q30 100 18 138 Z\" fill=\"#525f82\"/></g><g class=\"tp tTop TTop\"><path d=\"M100 52 L126 20 L158 52 Z\" fill=\"#525f82\"/></g><g class=\"tp tBot TBot\"><path d=\"M114 148 L134 176 L156 148 Z\" fill=\"#525f82\"/></g><g class=\"tp tFeel TFeel\"><path d=\"M178 48 V26\" stroke=\"#525f82\" stroke-width=\"5\"/><circle cx=\"178\" cy=\"22\" r=\"10\" fill=\"#ffd23f\"/></g><g class=\"tp tBody TBody\"><rect x=\"52\" y=\"48\" width=\"180\" height=\"104\" rx=\"50\" fill=\"#8a99b8\"/><circle cx=\"92\" cy=\"70\" r=\"5\" fill=\"#525f82\"/><circle cx=\"92\" cy=\"130\" r=\"5\" fill=\"#525f82\"/><rect x=\"160\" y=\"70\" width=\"58\" height=\"40\" rx=\"18\" fill=\"#1f2b47\"/><circle cx=\"178\" cy=\"90\" r=\"9\" fill=\"#7ff6ff\"/><circle cx=\"202\" cy=\"90\" r=\"9\" fill=\"#7ff6ff\"/><path d=\"M172 128 h36\" stroke=\"#1f2b47\" stroke-width=\"5\" stroke-linecap=\"round\"/></g><g class=\"tp tGill TGill\"><path d=\"M108 74 q18 26 0 52\" stroke=\"#ff7a45\" stroke-width=\"8\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M126 74 q18 26 0 52\" stroke=\"#ff7a45\" stroke-width=\"8\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M144 74 q18 26 0 52\" stroke=\"#ff7a45\" stroke-width=\"8\" fill=\"none\" stroke-linecap=\"round\"/></g></svg>", "mini": "<svg width=\"62\" height=\"46\" viewBox=\"14 10 222 166\" style=\"display:block\" role=\"img\" aria-label=\"Robot fish\"><path d=\"M62 100 L18 62 Q30 100 18 138 Z\" fill=\"#7f8ea8\"/><path d=\"M110 52 L132 24 L160 52 Z\" fill=\"#7f8ea8\"/><path d=\"M118 148 L134 172 L152 148 Z\" fill=\"#7f8ea8\"/><rect x=\"52\" y=\"48\" width=\"180\" height=\"104\" rx=\"50\" fill=\"#b8c4d6\"/><path d=\"M108 50 V150\" stroke=\"#7f8ea8\" stroke-width=\"5\"/><circle cx=\"92\" cy=\"70\" r=\"5\" fill=\"#7f8ea8\"/><circle cx=\"92\" cy=\"130\" r=\"5\" fill=\"#7f8ea8\"/><circle cx=\"124\" cy=\"70\" r=\"5\" fill=\"#7f8ea8\"/><circle cx=\"124\" cy=\"130\" r=\"5\" fill=\"#7f8ea8\"/><path d=\"M172 48 V26\" stroke=\"#7f8ea8\" stroke-width=\"5\"/><circle cx=\"172\" cy=\"22\" r=\"10\" fill=\"#ffd23f\"/><rect x=\"160\" y=\"70\" width=\"58\" height=\"40\" rx=\"18\" fill=\"#1f2b47\"/><circle cx=\"178\" cy=\"90\" r=\"9\" fill=\"#7ff6ff\"/><circle cx=\"202\" cy=\"90\" r=\"9\" fill=\"#7ff6ff\"/><path d=\"M172 128 h36\" stroke=\"#1f2b47\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>", "x": "<svg width=\"94\" height=\"70\" viewBox=\"14 10 222 166\" style=\"display:block\" role=\"img\" aria-label=\"Robot fish\"><path d=\"M62 100 L18 62 Q30 100 18 138 Z\" fill=\"#647a96\"/><path d=\"M110 52 L132 24 L160 52 Z\" fill=\"#647a96\"/><path d=\"M118 148 L134 172 L152 148 Z\" fill=\"#647a96\"/><rect x=\"52\" y=\"48\" width=\"180\" height=\"104\" rx=\"50\" fill=\"#9fb4c9\"/><path d=\"M108 50 V150\" stroke=\"#647a96\" stroke-width=\"5\"/><circle cx=\"92\" cy=\"70\" r=\"5\" fill=\"#647a96\"/><circle cx=\"92\" cy=\"130\" r=\"5\" fill=\"#647a96\"/><circle cx=\"124\" cy=\"70\" r=\"5\" fill=\"#647a96\"/><circle cx=\"124\" cy=\"130\" r=\"5\" fill=\"#647a96\"/><path d=\"M172 48 V26\" stroke=\"#647a96\" stroke-width=\"5\"/><circle cx=\"172\" cy=\"22\" r=\"10\" fill=\"#ffd23f\"/><rect x=\"160\" y=\"70\" width=\"58\" height=\"40\" rx=\"18\" fill=\"#1f2b47\"/><circle cx=\"178\" cy=\"90\" r=\"9\" fill=\"#7ff6ff\"/><circle cx=\"202\" cy=\"90\" r=\"9\" fill=\"#7ff6ff\"/><path d=\"M172 128 h36\" stroke=\"#1f2b47\" stroke-width=\"5\" stroke-linecap=\"round\"/></svg>", "bmini": "<svg width=\"62\" height=\"46\" viewBox=\"14 10 222 166\" style=\"display:block;overflow:visible\" role=\"img\" aria-label=\"Robot fish breaking apart\"><clipPath id=\"L62\"><path d=\"M40 30 H138 L120 76 L146 104 L122 130 L140 170 H40 Z\"/></clipPath><clipPath id=\"R62\"><path d=\"M250 30 H138 L120 76 L146 104 L122 130 L140 170 H250 Z\"/></clipPath><g class=\"pc p1\"><path d=\"M62 100 L18 62 Q30 100 18 138 Z\" fill=\"#7f8ea8\"/></g><g class=\"pc p2\"><path d=\"M110 52 L132 24 L160 52 Z\" fill=\"#7f8ea8\"/></g><g class=\"pc p3\"><path d=\"M118 148 L134 172 L152 148 Z\" fill=\"#7f8ea8\"/></g><g class=\"pc p4\"><g clip-path=\"url(#L62)\"><rect x=\"52\" y=\"48\" width=\"180\" height=\"104\" rx=\"50\" fill=\"#b8c4d6\"/><circle cx=\"92\" cy=\"70\" r=\"5\" fill=\"#7f8ea8\"/><circle cx=\"92\" cy=\"130\" r=\"5\" fill=\"#7f8ea8\"/></g></g><g class=\"pc p5\"><g clip-path=\"url(#R62)\"><rect x=\"52\" y=\"48\" width=\"180\" height=\"104\" rx=\"50\" fill=\"#b8c4d6\"/></g></g><g class=\"pc p6\"><rect x=\"160\" y=\"70\" width=\"58\" height=\"40\" rx=\"18\" fill=\"#1f2b47\"/><circle cx=\"178\" cy=\"90\" r=\"9\" fill=\"#7ff6ff\"/><circle cx=\"202\" cy=\"90\" r=\"9\" fill=\"#7ff6ff\"/></g><g class=\"pc p7\"><path d=\"M172 48 V26\" stroke=\"#7f8ea8\" stroke-width=\"5\"/><circle cx=\"172\" cy=\"22\" r=\"10\" fill=\"#ffd23f\"/></g><g class=\"pc p8\"><circle cx=\"130\" cy=\"100\" r=\"15\" fill=\"none\" stroke=\"#ffd23f\" stroke-width=\"9\" stroke-dasharray=\"8 4\"/></g><g class=\"pc p9\"><circle cx=\"110\" cy=\"100\" r=\"9\" fill=\"#7f8ea8\"/><circle cx=\"110\" cy=\"100\" r=\"3\" fill=\"#fff\"/></g></svg>", "bx": "<svg width=\"94\" height=\"70\" viewBox=\"14 10 222 166\" style=\"display:block;overflow:visible\" role=\"img\" aria-label=\"Robot fish breaking apart\"><clipPath id=\"L94\"><path d=\"M40 30 H138 L120 76 L146 104 L122 130 L140 170 H40 Z\"/></clipPath><clipPath id=\"R94\"><path d=\"M250 30 H138 L120 76 L146 104 L122 130 L140 170 H250 Z\"/></clipPath><g class=\"pc p1\"><path d=\"M62 100 L18 62 Q30 100 18 138 Z\" fill=\"#647a96\"/></g><g class=\"pc p2\"><path d=\"M110 52 L132 24 L160 52 Z\" fill=\"#647a96\"/></g><g class=\"pc p3\"><path d=\"M118 148 L134 172 L152 148 Z\" fill=\"#647a96\"/></g><g class=\"pc p4\"><g clip-path=\"url(#L94)\"><rect x=\"52\" y=\"48\" width=\"180\" height=\"104\" rx=\"50\" fill=\"#9fb4c9\"/><circle cx=\"92\" cy=\"70\" r=\"5\" fill=\"#647a96\"/><circle cx=\"92\" cy=\"130\" r=\"5\" fill=\"#647a96\"/></g></g><g class=\"pc p5\"><g clip-path=\"url(#R94)\"><rect x=\"52\" y=\"48\" width=\"180\" height=\"104\" rx=\"50\" fill=\"#9fb4c9\"/></g></g><g class=\"pc p6\"><rect x=\"160\" y=\"70\" width=\"58\" height=\"40\" rx=\"18\" fill=\"#1f2b47\"/><circle cx=\"178\" cy=\"90\" r=\"9\" fill=\"#7ff6ff\"/><circle cx=\"202\" cy=\"90\" r=\"9\" fill=\"#7ff6ff\"/></g><g class=\"pc p7\"><path d=\"M172 48 V26\" stroke=\"#647a96\" stroke-width=\"5\"/><circle cx=\"172\" cy=\"22\" r=\"10\" fill=\"#ffd23f\"/></g><g class=\"pc p8\"><circle cx=\"130\" cy=\"100\" r=\"15\" fill=\"none\" stroke=\"#ffd23f\" stroke-width=\"9\" stroke-dasharray=\"8 4\"/></g><g class=\"pc p9\"><circle cx=\"110\" cy=\"100\" r=\"9\" fill=\"#647a96\"/><circle cx=\"110\" cy=\"100\" r=\"3\" fill=\"#fff\"/></g></svg>", "shark": "<svg width=\"190\" height=\"104\" viewBox=\"0 0 160 88\" style=\"display:block\" role=\"img\" aria-label=\"Kai the big shark\"><path d=\"M30 48 L4 14 Q22 40 14 50 Q18 60 8 76 Z\" fill=\"#4a5578\"/><path d=\"M66 28 L84 4 Q90 20 102 28 Z\" fill=\"#4a5578\"/><path d=\"M24 48 Q70 16 150 46 Q120 74 70 66 Q40 62 24 48 Z\" fill=\"#4a5578\"/><path d=\"M70 60 L66 84 L94 66 Z\" fill=\"#4a5578\"/><path d=\"M92 58 Q120 62 146 49 Q122 72 92 66 Z\" fill=\"#fff\"/><circle cx=\"124\" cy=\"42\" r=\"4\" fill=\"#211747\"/></svg>", "css": ".pc{transform-box:fill-box;transform-origin:center;animation:1.9s cubic-bezier(.15,.7,.3,1) forwards}.p1{animation-name:p1}@keyframes p1{8%{transform:translate(0,0)}75%{opacity:1}100%{transform:translate(-120px,30px) rotate(-150deg);opacity:.15}}.p2{animation-name:p2}@keyframes p2{8%{transform:translate(0,0)}75%{opacity:1}100%{transform:translate(-30px,-110px) rotate(140deg);opacity:.15}}.p3{animation-name:p3}@keyframes p3{8%{transform:translate(0,0)}75%{opacity:1}100%{transform:translate(10px,110px) rotate(-160deg);opacity:.15}}.p4{animation-name:p4}@keyframes p4{8%{transform:translate(0,0)}75%{opacity:1}100%{transform:translate(-70px,-30px) rotate(-45deg);opacity:.15}}.p5{animation-name:p5}@keyframes p5{8%{transform:translate(0,0)}75%{opacity:1}100%{transform:translate(34px,44px) rotate(40deg);opacity:.15}}.p6{animation-name:p6}@keyframes p6{8%{transform:translate(0,0)}75%{opacity:1}100%{transform:translate(30px,-110px) rotate(200deg);opacity:.15}}.p7{animation-name:p7}@keyframes p7{8%{transform:translate(0,0)}75%{opacity:1}100%{transform:translate(-95px,-95px) rotate(260deg);opacity:.15}}.p8{animation-name:p8}@keyframes p8{8%{transform:translate(0,0)}75%{opacity:1}100%{transform:translate(-20px,-70px) rotate(400deg);opacity:.15}}.p9{animation-name:p9}@keyframes p9{8%{transform:translate(0,0)}75%{opacity:1}100%{transform:translate(-60px,90px) rotate(-300deg);opacity:.15}}.p8,.p9{opacity:0}@keyframes p8{0%{opacity:0}8%{transform:translate(0,0);opacity:0}20%{opacity:1}75%{opacity:1}100%{transform:translate(-20px,-70px) rotate(400deg);opacity:.15}}@keyframes p9{0%{opacity:0}8%{transform:translate(0,0);opacity:0}20%{opacity:1}75%{opacity:1}100%{transform:translate(-60px,90px) rotate(-300deg);opacity:.15}}.tp{transform-box:fill-box;transform-origin:center}.was{opacity:0}.gone{animation-duration:1.4s;animation-fill-mode:forwards;animation-timing-function:cubic-bezier(.15,.7,.3,1)}.tTail.gone{animation-name:fTail}@keyframes fTail{75%{opacity:1}100%{transform:translate(-60px,50px) rotate(-160deg);opacity:0}}.tFeel.gone{animation-name:fFeel}@keyframes fFeel{75%{opacity:1}100%{transform:translate(50px,-60px) rotate(220deg);opacity:0}}.tTop.gone{animation-name:fTop}@keyframes fTop{75%{opacity:1}100%{transform:translate(-30px,-70px) rotate(140deg);opacity:0}}.tBot.gone{animation-name:fBot}@keyframes fBot{75%{opacity:1}100%{transform:translate(20px,80px) rotate(-140deg);opacity:0}}.tGill.gone{animation-name:fGill}@keyframes fGill{75%{opacity:1}100%{transform:translate(-90px,30px) rotate(300deg);opacity:0}}.tBody.gone{animation-name:fBody}@keyframes fBody{75%{opacity:1}100%{transform:translate(40px,60px) rotate(70deg);opacity:0}}"};
+  const COLOURS=[['Pink','#ff8fc8'],['Blue','#3d8bfd'],['Yellow','#ffd23f'],['Rose red','#e8246f'],['Black','#2b2b3a']];
+  const BODY=['#ff8fc8','#4a7fd0','#f0b92b','#e8246f','#4a5578'];
+  PET_META.reefshark={name:'Shark',colours:COLOURS,styles:[]};
+  BODY.forEach((c,i)=>{ PET_ART['reefshark-'+i+'-0']=NPC.shark.split('#4a5578').join(c).replace(/aria-label="[^"]*"/,'aria-label="Shark"'); });
+
+  const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Speed Charge','dash'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible','vanish'],manta:['Belly Flip','flip']};
+  const FRAMES=[['d',-1],['a',-1],['b',-1],['c',1],['b',1],['a',1],['d',1]];
+  const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53]];
+  let target=null, panel=null, busy=false, chomp='', broke=null;
+
+  const css=`
+  .oc{position:fixed;inset:0;z-index:390;background:#f6f5fc;overflow-y:auto;color:#211747;font-family:'Outfit',sans-serif}
+  .oc-in{max-width:430px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;background:#f6f5fc}
+  .oc-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;background:#5b41ec;color:#fff}
+  .oc-head button{border:0;background:none;color:#fff;font:700 14px 'Outfit',sans-serif;min-height:40px;cursor:pointer}
+  .oc-head b{font-size:19px}
+  .oc-cards{font-weight:800;font-size:13px;background:#e0245e;border-radius:99px;padding:5px 10px;white-space:nowrap}
+  .oc-sea{position:relative;height:540px;flex:none;overflow:hidden;background:#1fb3e8 url(ocean/bg.jpg) center bottom/cover no-repeat}
+  .oc-pet{position:absolute;width:28%;display:flex;flex-direction:column;align-items:center;gap:2px;border:3px solid transparent;border-radius:16px;background:none;padding:2px;cursor:pointer;font-family:'Outfit',sans-serif}
+  .oc-pet.on{border-color:#e0245e;background:rgba(255,255,255,.18)}
+  .oc-me{left:29%;top:44%;width:42%;z-index:1}
+  .oc-art{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:66px;animation:ocSwim 2.6s ease-in-out infinite}
+  .oc-me .oc-art{height:106px}.oc-me .oc-bite{top:calc(50% - 32px);width:28px;height:23px}
+  .oc-art>svg,.oc-art>span{max-width:100%;max-height:100%}
+  .oc-art img{max-width:100%;max-height:100%;object-fit:contain;pointer-events:none}
+  .oc-tag{font-size:11px;font-weight:700;color:#211747;background:#fff;border-radius:99px;padding:3px 8px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(10,50,110,.3)}
+  .oc-me .oc-tag{background:#f47920;color:#fff;font-size:12px}
+  .oc-halo{width:40px;height:10px;border:4px solid #ffd23f;border-radius:50%;box-shadow:0 0 6px #fff3a0}
+  .oc-npc{font-size:9px;background:#525f82;color:#fff;border-radius:99px;padding:1px 5px;margin-right:3px}
+  .oc-bite{position:absolute;left:44%;top:calc(50% - 22px);width:20px;height:16px}
+  .oc-badge{position:absolute;right:4px;bottom:0;font-size:17px;font-style:normal}
+  .oc-chomp{position:absolute;left:50%;top:40%;transform:translateX(-50%);z-index:4;white-space:nowrap;font-weight:800;font-size:19px;color:#fff;background:#e0245e;border-radius:99px;padding:8px 18px;animation:seaPop .35s ease-out}
+  .oc-log{position:absolute;left:36%;top:8px;z-index:2;min-height:38px;border:2px solid #ffd23f;border-radius:99px;background:#fff;color:#211747;font:800 12px 'Outfit',sans-serif;padding:0 10px;cursor:pointer}
+  .oc-skill{position:absolute;left:50%;transform:translateX(-50%);top:72%;z-index:2;border:0;border-radius:99px;background:#211747;color:#fff;font:700 12px 'Outfit',sans-serif;padding:7px 12px;cursor:pointer;white-space:nowrap}
+  .oc-titan{position:absolute;right:2%;top:6px;width:32%;text-align:center}
+  .oc-hp{display:flex;gap:2px;justify-content:center;margin-top:3px}
+  .oc-hp i{width:11px;height:8px;border-radius:3px;background:#fff}
+  .oc-hp i.hit{background:#e0245e}
+  .oc-titan .was{opacity:0}
+  .oc-box{margin:10px 12px 0;background:#fff;border:2px solid #d9d6ea;border-radius:18px;padding:12px}
+  .oc-row{display:flex;align-items:center;gap:10px}
+  .oc-lv{width:70px;text-align:center;font-size:12px;font-weight:800;flex:none}
+  .oc-lv .a{height:46px;display:flex;align-items:center;justify-content:center}
+  .oc-next .a{filter:grayscale(1) brightness(.55)}
+  .oc-hurt{border-color:#e0245e;background:#fff0f4}
+  .oc-info{text-align:center;font-size:14px;margin:8px 12px 0}
+  .oc-btns{display:flex;gap:8px;padding:10px 12px 18px}
+  .oc-list{display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.4}
+  .oc-list div{background:#fff;border-radius:12px;padding:9px 12px}
+  .oc-dash{animation:ocDash 1.2s ease-in-out!important}
+  @keyframes ocDash{35%{transform:translateX(90px) scale(1.1)}60%{transform:translateX(-70px)}}
+  .oc-vanish .jb{animation:ocVanish 3s ease-in-out}
+  @keyframes ocVanish{15%,80%{opacity:0}}
+  .oc-ring{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;border:3px solid #fff;opacity:0;pointer-events:none;animation:ocRing 1.6s ease-out 2}
+  @keyframes ocRing{0%{opacity:.9;transform:scale(.4)}100%{opacity:0;transform:scale(3)}}
+  .oc-puff{position:absolute;left:4px;bottom:6px;width:18px;height:18px;border-radius:50%;background:#c7e86b;opacity:0;pointer-events:none;animation:ocPuff 1.4s ease-out}
+  @keyframes ocPuff{15%{opacity:.95}100%{opacity:0;transform:translate(-56px,30px) scale(2.6)}}
+  @keyframes ocSwim{50%{transform:translateY(-6px)}}
+  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff{animation:none!important}}`;
+  document.head.insertAdjacentHTML('beforeend','<style>'+css+NPC.css+'</style>');
+
+  const G=()=>window.Game.kit;
+  const el=()=>document.getElementById('ocean');
+  const esc=s=>stEscapeHtml(String(s==null?'':s));
+  const BITE='<svg class="oc-bite" viewBox="0 0 22 18" aria-hidden="true"><path d="M1 0 L3 10 Q7 9 7 14 Q11 12 12 17 Q17 14 17 9 L21 0 Z" fill="#1fb3e8" stroke="#e8344f" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+
+  function picture(p){
+    if(p.species==='manta') return `<img alt="Manta ray" data-manta="${p.colour}" src="ocean/manta-${p.colour}-d.png">`;
+    return G().art(p.species,p.colour,p.style);
+  }
+  function lv(e){ return G().levelOf(e); }
+
+  function petButton(p,mine,pos){
+    const level=lv(p.energy);
+    return `<button type="button" class="oc-pet${mine?' oc-me':''}${!mine&&target===p.id?' on':''}" data-pet="${p.id}"${pos?` style="left:${pos[0]}%;top:${pos[1]}%"`:''}>
+      ${level<3?'<span class="oc-halo" title="New player protection"></span>':''}
+      <span class="oc-art">${picture(p)}${p.hurt?BITE+'<i class="oc-badge">\u{1FA79}</i>':p.shield?'<i class="oc-badge">\u{1F6E1}\uFE0F</i>':''}</span>
+      <span class="oc-tag">${mine?'You \u00B7 ':''}${esc(p.name)} \u00B7 Lv ${level}</span></button>`;
+  }
+
+  function robot(kind,d){
+    const done=(d.hit_today||[]).indexOf(kind)>=0, name=kind==='x'?'Roby X':'Roby Mini';
+    const pic=broke===kind?NPC['b'+kind]:done?'<span style="font-size:26px">\u{1F527}</span>':NPC[kind];
+    return `<button type="button" class="oc-pet${target===kind?' on':''}" data-pet="${kind}" style="left:${kind==='x'?70:2}%;top:80%">
+      <span class="oc-art">${pic}</span><span class="oc-tag"><b class="oc-npc">NPC</b>${name}</span></button>`;
+  }
+
+  function titan(d){
+    const hits=d.titan.hits, order=['Tail','Feel','Top','Bot','Gill','Body'];
+    let art=NPC.titan;
+    order.forEach((k,i)=>{ art=art.replace('T'+k,i<hits-(broke==='titan'?1:0)?'was':(broke==='titan'&&i===hits-1?'gone':'')); });
+    art=art.replace(/width="\d+" height="\d+"/,'width="100%" height="84"');
+    return `<div class="oc-titan"><button type="button" class="oc-pet${target==='titan'?' on':''}" data-pet="titan" style="position:static;width:100%">
+      <span class="oc-art" style="height:84px">${hits>=6&&broke!=='titan'?'<span style="font-size:30px">\u{1F4A5}</span>':art}</span>
+      <span class="oc-tag"><b class="oc-npc">NPC</b>Roby Titan</span></button>
+      <div class="oc-hp" aria-label="${hits} of 6 hits">${[0,1,2,3,4,5].map(i=>`<i class="${i<hits?'hit':''}"></i>`).join('')}</div>
+      <div style="font:700 11px 'Outfit';color:#fff;text-shadow:0 1px 3px #06466b">${hits>=6?'Back tomorrow':hits===5?'Only 1 hit left!':(6-hits)+' hits left'}</div></div>`;
+  }
+
+  function me(d){ const p=d.pet||{}; return {id:d.me,species:p.species,colour:p.colour,style:p.style,name:p.nickname||PET_META[p.species].name,energy:d.energy,hurt:!!d.hurt,shield:d.shield}; }
+
+  function choice(d){
+    const cards=d.cards, hurt=!!d.hurt;
+    if(!target) return {info:'Tap a Roby or a classmate to choose a target.',btn:'Pick a target',off:true};
+    if(target==='mini'||target==='x'){
+      const name=target==='x'?'Roby X':'Roby Mini';
+      if((d.hit_today||[]).indexOf(target)>=0) return {info:name+' is rebuilding. Come back tomorrow.',btn:'Rebuilding',off:true};
+      return cards>0?{info:'Target: '+name+'.',btn:'Attack '+name}:{info:'Get 4 of 5 in S&T to earn an attack card.',btn:'No attack cards',off:true};
+    }
+    if(target==='titan'){
+      if(d.titan.hits>=6) return {info:'Roby Titan is down. It returns tomorrow.',btn:'Defeated',off:true};
+      return cards>0?{info:'Target: Roby Titan. The whole class fights it.',btn:'Attack Roby Titan'}:{info:'Get 4 of 5 in S&T to earn an attack card.',btn:'No attack cards',off:true};
+    }
+    const p=(d.others||[]).find(o=>o.id===target);
+    if(!p) return {info:'Tap another target.',btn:'Pick a target',off:true};
+    if(lv(p.energy)<3) return {info:esc(p.name)+' is a new player and is protected.',btn:'Protected',off:true};
+    if(lv(d.energy)<3) return {info:'Reach Level 3 before you bite classmates.',btn:'Level 3 needed',off:true};
+    if(hurt) return {info:'Heal your buddy first.',btn:'Heal first',off:true};
+    if(p.hurt||p.bitten_today) return {info:esc(p.name)+' was already bitten. Pick another one.',btn:'Already bitten',off:true};
+    return cards>0?{info:'Target: '+esc(p.name)+(p.shield?' (has a shield).':'.'),btn:'Bite '+esc(p.name)}:{info:'Get 4 of 5 in S&T to earn an attack card.',btn:'No attack cards',off:true};
+  }
+
+  function logText(l){
+    const who=l.mine?'You':esc(l.who);
+    if(l.target==='pet'){
+      const v=l.me_bitten?'you':esc(l.victim);
+      return l.blocked?`\u{1F6E1}\uFE0F ${v==='you'?'Your':v+'\u2019s'} shield blocked ${l.mine?'your':who+'\u2019s'} bite`:`\u{1F988} ${who} bit ${v}`;
+    }
+    const n={mini:'Roby Mini',x:'Roby X',titan:'Roby Titan'}[l.target];
+    return `\u2699\uFE0F ${who} hit ${n}`+(l.first?' \u00B7 \u2B50 First Strike':'')+(l.final?' \u00B7 \u{1F3C6} Final Strike':'');
+  }
+
+  function draw(){
+    const box=el(), d=G().data(); if(!box||!d||!d.pet) return;
+    const top=box.scrollTop, mine=me(d), level=lv(d.energy), L=G().LEVELS, next=L[level], prev=L[level-1];
+    const c=choice(d), skill=SKILL[mine.species];
+    const small=art=>`<div class="a">${art}</div>`;
+    let lower='';
+    if(panel==='log') lower=`<div class="oc-box oc-list"><b>\u{1F4DC} Battle Log</b>${(d.log||[]).length?d.log.map(l=>`<div>${logText(l)}</div>`).join(''):'<div>No battles yet.</div>'}<button type="button" class="sea-btn" data-act="log">Close</button></div>`;
+    else if(panel==='earn') lower=`<div class="oc-box oc-list"><b>Earn Energy</b><button type="button" class="sea-btn" data-go="cloze">Cloze \u00B7 \u26A1+5\u201310</button><button type="button" class="sea-btn" data-go="synthesis">S&amp;T \u00B7 \u{1F0CF} +1 card</button><button type="button" class="sea-btn" data-go="mistakes">Fix Mistakes \u00B7 \u26A1+5</button></div>`;
+    box.innerHTML=`<div class="oc-in">
+      <div class="oc-head"><button type="button" data-act="close">\u2039 Practice</button><b>My Ocean</b><span class="oc-cards">Attack cards: ${d.cards}</span></div>
+      <div class="oc-sea">
+        <button type="button" class="oc-log" data-act="log">\u{1F4DC} Battle Log</button>
+        ${titan(d)}
+        ${(d.others||[]).slice(0,6).map((p,i)=>petButton(p,false,SLOTS[i])).join('')}
+        ${petButton(mine,true)}
+        ${skill?`<button type="button" class="oc-skill" data-act="skill">\u2728 ${skill[0]}</button>`:''}
+        ${robot('mini',d)}${robot('x',d)}
+        ${chomp?`<div class="oc-chomp" role="status">${chomp}</div>`:''}
+      </div>
+      ${d.hurt?`<div class="oc-box oc-hurt"><b>Ouch! ${esc(d.hurt.by)} bit you.</b><div>Get 5 right in Cloze or S&amp;T to heal: <b>${d.hurt.done} / 5</b></div><div style="font-size:13px">Your level and energy are safe. Heal to get a shield and +10 energy.</div><button type="button" class="sea-btn" data-go="cloze" style="margin-top:8px;width:100%">Answer to heal</button></div>`:''}
+      <div class="oc-box"><div class="oc-row">
+        <div class="oc-lv">${small(G().art(mine.species,mine.colour,mine.style))}Lv ${level} now</div>
+        <div style="flex:1;min-width:0"><div class="sea-row"><span>\u26A1 Energy</span><span style="color:#5b41ec">${d.energy}${next?' / '+next:''}</span></div>
+          <div class="sea-bar"><div style="width:${next?Math.round((d.energy-prev)/(next-prev)*100):100}%"></div></div>
+          <div style="font-size:13px;margin-top:4px">${next?`<b>${next-d.energy} more</b> to Level ${level+1}`:'Top level!'}</div></div>
+        ${next?`<div class="oc-lv oc-next">${small(G().art(mine.species,mine.colour,mine.style))}Lv ${level+1} next</div>`:''}
+      </div></div>
+      <div class="oc-info">${c.info}</div>
+      <div class="oc-btns"><button type="button" class="sea-btn" data-act="earn">\u26A1 Earn Energy</button><button type="button" class="sea-btn" data-act="attack" style="background:#e0245e;box-shadow:0 3px 0 #a3163f"${c.off||busy?' disabled':''}>${c.btn}</button></div>
+      ${lower}</div>`;
+    box.scrollTop=top;
+    box.querySelectorAll('[data-pet]').forEach(b=>b.onclick=()=>{ const id=b.dataset.pet; if(id===d.me){ useSkill(); return; } target=id; draw(); });
+    box.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ const to=b.dataset.go; close(); if(to==='mistakes') showTab('mistakes'); else selectTopicById(to); });
+    box.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
+      const a=b.dataset.act;
+      if(a==='close') return close();
+      if(a==='attack') return attack();
+      if(a==='skill') return useSkill();
+      panel=panel===a?null:a; draw();
+      const last=box.querySelector('.oc-list'); if(last) last.scrollIntoView({block:'nearest'});
+    });
+    if(mine.species==='manta') drag(box.querySelector('.oc-me img'),mine.colour);
+  }
+
+  function frame(img,colour,i){ const f=FRAMES[((i%7)+7)%7]; img.src=`ocean/manta-${colour}-${f[0]}.png`; img.style.transform='scaleX('+f[1]+')'; }
+  function drag(img,colour){
+    if(!img) return;
+    const host=img.closest('button'); let from=null, fr=6;
+    host.style.touchAction='none';
+    host.onpointerdown=e=>{ from={x:e.clientX,fr}; host.setPointerCapture(e.pointerId); };
+    host.onpointermove=e=>{ if(!from) return; fr=Math.max(0,Math.min(6,from.fr+Math.round((e.clientX-from.x)/24))); frame(img,colour,fr); };
+    host.onpointerup=host.onpointercancel=()=>{ from=null; };
+  }
+  function useSkill(){
+    const host=el()&&el().querySelector('.oc-me .oc-art'), d=G().data(); if(!host||!d||!d.pet) return;
+    const kind=(SKILL[d.pet.species]||[])[1];
+    if(kind==='flip'){ const img=host.querySelector('img'); [5,4,3,2,1,0,1,2,3,4,5,6].forEach((n,i)=>setTimeout(()=>frame(img,d.pet.colour,n),i*130)); return; }
+    if(kind==='dash'||kind==='vanish'){ const c='oc-'+kind; host.classList.remove(c); void host.offsetWidth; host.classList.add(c); setTimeout(()=>host.classList.remove(c),3100); return; }
+    const bits=[0,1,2].map(i=>{ const s=document.createElement('span'); s.className=kind==='sense'?'oc-ring':'oc-puff'; s.style.animationDelay=(i*.25)+'s'; host.appendChild(s); return s; });
+    setTimeout(()=>bits.forEach(s=>s.remove()),3600);
+  }
+
+  async function attack(){
+    if(busy||!target) return;
+    busy=true; draw();
+    const t=target, npc=t==='mini'||t==='x'||t==='titan';
+    try{
+      const r=await sbFetch('rpc/ocean_attack',{method:'POST',body:{p_target:npc?t:'pet',p_victim:npc?null:t}});
+      if(!r||!r.ok){ G().toast((r&&r.msg)||'That did not work. Please try again.','soft'); await G().refresh(); }
+      else{
+        G().set(r.state);
+        chomp=r.blocked?'\u{1F6E1}\uFE0F Blocked by a shield!':r.defeated?'Titan defeated! +15 energy':'Chomp! +5 energy';
+        if(npc) broke=t;
+        G().play(r.blocked?'soft':r.defeated?'energy':'win');
+        setTimeout(()=>{ chomp=''; broke=null; draw(); },2600);
+      }
+    }catch(e){ console.warn('attack failed',e); G().toast('Could not attack. Please try again.','soft'); }
+    busy=false; draw();
+  }
+
+  async function open(){
+    if(el()) return;
+    const box=document.createElement('div');
+    box.className='oc'; box.id='ocean'; box.setAttribute('role','dialog'); box.setAttribute('aria-label','My Ocean');
+    document.body.appendChild(box);
+    target=null; panel=null; chomp=''; broke=null;
+    draw();
+    await G().refresh(); draw();
+  }
+  function close(){ const b=el(); if(b) b.remove(); }
+  window.Ocean={open,close,draw};
+})();

@@ -34,7 +34,7 @@
   .sea-sheet{width:100%;max-width:430px;max-height:94vh;overflow-y:auto;background:#f6f5fc;border-radius:24px 24px 0 0;padding:16px;display:flex;flex-direction:column;gap:12px}
   .sea-head{display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:800}
   .sea-x{width:44px;height:44px;border:0;border-radius:50%;background:#fff;font-size:18px;cursor:pointer}
-  .sea-kinds{display:flex;gap:6px}
+  .sea-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .sea-kind{flex:1;min-width:0;height:84px;background:#fff;border:3px solid #e8e5f0;border-radius:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:800 11px 'Outfit',sans-serif;color:#211747;padding:2px}
   .sea-kind span{width:54px;height:44px;display:flex;background:#2a93c9;border-radius:10px;padding:3px}
   .sea-on{border-color:#5b41ec!important}
@@ -125,6 +125,9 @@
 
   function levelOf(e){ let l=1; for(let i=1;i<LEVELS.length;i++) if(e>=LEVELS[i]) l=i+1; return l; }
 
+  // 普通鲨鱼要等数据库升级后才能选
+  const kinds=()=>['fish','shark'].concat(last&&last.ocean&&PET_META.reefshark?['reefshark']:[],['octopus','jellyfish','manta']);
+  const kindName=k=>k==='shark'?'Hammer':PET_META[k].name;
   function render(){
     const el=document.getElementById('pet-card');
     if(!el)return;
@@ -132,7 +135,7 @@
     const e=last.energy, lv=levelOf(e), next=LEVELS[lv], prev=LEVELS[lv-1], pet=last.pet;
     const pct=next?Math.round((e-prev)/(next-prev)*100):100;
     const name=pet?stEscapeHtml(pet.nickname||PET_META[pet.species].name):'';
-    const picks=['fish','shark','octopus','jellyfish','manta'].map(k=>`<button type="button" class="sea-kind" data-pick="${k}"><span>${art(k,k==='shark'?1:0,0)}</span>${PET_META[k].name.replace('Hammerhead','Shark')}</button>`).join('');
+    const picks=kinds().map(k=>`<button type="button" class="sea-kind" data-pick="${k}"><span>${art(k,k==='shark'?1:0,0)}</span>${kindName(k)}</button>`).join('');
     el.innerHTML=`<div class="sea-card">
       ${pet?`<div class="sea-top">
         <div class="sea-pet">${art(pet.species,pet.colour,pet.style)}</div>
@@ -141,6 +144,7 @@
           ${lv<3?'<span class="sea-shield">New player: protected until Level 3</span>':''}</div>
       </div>`:`<div class="sea-choose"><div class="sea-name">Tap to choose your Sea Buddy</div><div class="sea-kinds">${picks}</div></div>`}
       <div class="sea-body">
+        ${last.hurt?`<div class="sea-tip" style="margin:0"><div><b>Ouch! ${stEscapeHtml(last.hurt.by)} bit you.</b> Get 5 right to heal: ${last.hurt.done} / 5</div></div>`:''}
         <div class="sea-row"><span>⚡ Energy</span><span style="color:#5b41ec">${next?e+' / '+next+' to Level '+(lv+1):e+' (top level)'}</span></div>
         <div class="sea-bar" role="progressbar" aria-label="Energy" aria-valuenow="${e}" aria-valuemin="${prev}" aria-valuemax="${next||e}"><div style="width:${pct}%"></div></div>
         <div class="sea-earn-title">Earn Rewards</div>
@@ -151,9 +155,11 @@
         </div>
         <div class="sea-btns">
           ${pet?'<button type="button" class="sea-btn" id="sea-open">My Sea Buddy</button>':''}
+          ${pet&&last.ocean?'<button type="button" class="sea-btn" id="sea-ocean" style="background:#1e7fb8;box-shadow:0 3px 0 #135a85">\u{1F30A} Visit my ocean</button>':''}
         </div>
       </div></div>`;
     const open=document.getElementById('sea-open'); if(open)open.onclick=()=>openChooser();
+    const sea=document.getElementById('sea-ocean'); if(sea)sea.onclick=()=>Ocean.open();
     el.querySelectorAll('[data-go]').forEach(btn=>btn.onclick=()=>{
       const to=btn.dataset.go;
       if(to==='mistakes') showTab('mistakes'); else selectTopicById(to);
@@ -166,7 +172,9 @@
     const user=currentUser.id;
     if(user!==lastUser){last=null;lastUser=user;render();}
     try{
-      const d=await sbFetch('rpc/my_game',{method:'POST',body:{}});
+      let d=null;
+      try{ d=await sbFetch('rpc/ocean_state',{method:'POST',body:{}}); if(d) d.ocean=true; }
+      catch(e){ console.warn('ocean not ready',e); d=await sbFetch('rpc/my_game',{method:'POST',body:{}}); }
       if(!currentUser||currentUser.id!==user||!d)return null;
       if(last){
         const gains=[];
@@ -203,7 +211,7 @@
     const old=m.querySelector('.sea-sheet'), top=old?old.scrollTop:0;
     m.innerHTML=`<div class="sea-sheet" role="dialog" aria-label="My Sea Buddy">
       <div class="sea-head"><span>My Sea Buddy</span><button type="button" class="sea-x" aria-label="Close">✕</button></div>
-      <div class="sea-kinds">${['fish','shark','octopus','jellyfish','manta'].map(k=>`<button type="button" class="sea-kind${k===pick.species?' sea-on':''}" data-k="${k}"><span>${art(k,k==='shark'?1:0,0)}</span>${PET_META[k].name.replace('Hammerhead','Shark')}</button>`).join('')}</div>
+      <div class="sea-kinds">${kinds().map(k=>`<button type="button" class="sea-kind${k===pick.species?' sea-on':''}" data-k="${k}"><span>${art(k,k==='shark'?1:0,0)}</span>${kindName(k)}</button>`).join('')}</div>
       <div class="sea-view">${art(pick.species,pick.colour,pick.style)}</div>
       <label class="sea-label" for="sea-nick">Name your buddy</label>
       <input id="sea-nick" class="sea-nick" maxlength="12" autocomplete="off" placeholder="${meta.name}" value="${stEscapeHtml(pick.name)}">
@@ -283,5 +291,8 @@
       : box('sad','<b>Oops! '+correct+' of 5.</b> You need 4 for a card.','Fix it and earn +5');
   }
 
-  window.Game={firstTry, clozeTip, setTip, refresh, toggleMute, reset(){ last=null;lastUser=null;closeChooser();render(); }};
+  // 给海洋页面用的工具
+  const kit={art,play,toast,levelOf,LEVELS,refresh,data:()=>last,
+    set(state){ const nick=last&&last.pet&&last.pet.nickname; state.ocean=true; if(state.pet)state.pet.nickname=nick||state.pet.nickname||''; last=state; render(); }};
+  window.Game={firstTry, clozeTip, setTip, refresh, toggleMute, kit, reset(){ last=null;lastUser=null;closeChooser();if(window.Ocean)Ocean.close();render(); }};
 })();
