@@ -10,7 +10,7 @@
   const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Speed Charge','dash'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible','vanish'],manta:['Belly Flip','flip']};
   const FRAMES=[['d',-1],['a',-1],['b',-1],['c',1],['b',1],['a',1],['d',1]];
   const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53]];
-  let target=null, panel=null, busy=false, chomp='', broke=null;
+  let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[];
 
   const css=`
   .oc{position:fixed;inset:0;z-index:390;background:#f6f5fc;overflow-y:auto;color:#211747;font-family:'Outfit',sans-serif}
@@ -41,6 +41,15 @@
   .oc-hp i{width:11px;height:8px;border-radius:3px;background:#fff}
   .oc-hp i.hit{background:#e0245e}
   .oc-titan .was{opacity:0}
+  .oc-tag{position:relative;z-index:2}
+  .oc-broken{width:32%}.oc-broken .oc-art{height:106px;align-items:flex-start;padding-top:4px}.oc-broken .oc-art>svg{overflow:visible;width:100px;height:74px;max-width:88%}
+  .oc-hit .oc-art{animation:ocJolt .18s linear 7}
+  .oc-hit .oc-art>svg{filter:drop-shadow(0 0 10px #ffe45c)}
+  @keyframes ocJolt{25%{transform:translate(-7px,2px) rotate(-7deg)}75%{transform:translate(7px,-2px) rotate(7deg)}}
+  .oc-dangle{transform-box:view-box;animation:ocDangle 1.3s ease-in-out infinite alternate}
+  @keyframes ocDangle{from{transform:rotate(-11deg)}to{transform:rotate(11deg)}}
+  .oc-spark{transform-box:fill-box;transform-origin:center;animation:ocSpark .55s steps(2,end) infinite}
+  @keyframes ocSpark{50%{opacity:0;transform:scale(.5) rotate(40deg)}}
   .oc-box{margin:10px 12px 0;background:#fff;border:2px solid #d9d6ea;border-radius:18px;padding:12px}
   .oc-row{display:flex;align-items:center;gap:10px}
   .oc-lv{width:70px;text-align:center;font-size:12px;font-weight:800;flex:none}
@@ -74,14 +83,28 @@
   .oc-list div{background:#fff;border-radius:12px;padding:9px 12px}
   .oc-dash{animation:ocDash 1.2s ease-in-out!important}
   @keyframes ocDash{35%{transform:translateX(90px) scale(1.1)}60%{transform:translateX(-70px)}}
-  .oc-vanish .jb{animation:ocVanish 3s ease-in-out}
-  @keyframes ocVanish{15%,80%{opacity:0}}
+  .oc-me{transition:transform 1.2s ease-in-out}
+  .oc-hidden{z-index:3!important}
+  .oc-hidden .oc-art{opacity:.42;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 12px #9ff6ff);animation:ocSwim 1.2s ease-in-out infinite,ocShimmer .9s ease-in-out infinite alternate}
+  .oc-hidden .oc-tag{opacity:.5}
+  @keyframes ocShimmer{from{opacity:.25}to{opacity:.55}}
+  .oc-burst{position:absolute;left:50%;top:45%;width:16px;height:16px;margin:-8px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid #fff;pointer-events:none;animation:ocBurst 1.1s ease-out forwards}
+  @keyframes ocBurst{to{transform:translate(var(--x),var(--y)) scale(1.7);opacity:0}}
+  .oc-say{position:absolute;left:50%;top:36%;transform:translateX(-50%);z-index:4;white-space:nowrap;font-weight:800;font-size:17px;color:#211747;background:#fff;border-radius:99px;padding:7px 16px;animation:seaPop .35s ease-out;pointer-events:none}
+  .oc-huh{position:absolute;right:4px;top:-20px;width:26px;height:26px;border-radius:50%;background:#ffe45c;color:#6b4a00;font:800 18px/26px 'Outfit',sans-serif;font-style:normal;animation:ocHuh .7s ease-in-out infinite alternate}
+  @keyframes ocHuh{to{transform:translateY(-6px) rotate(12deg)}}
+  .oc-look .oc-art{animation:ocLook 1s ease-in-out infinite}
+  @keyframes ocLook{25%{transform:rotate(-9deg) translateX(-5px)}75%{transform:rotate(9deg) translateX(5px)}}
+  .oc-scared .oc-art{animation:ocJump .6s ease-out 2}
+  @keyframes ocJump{40%{transform:translateY(-22px) scale(1.15) rotate(-8deg)}}
+  .oc-sneak{position:absolute;left:50%;transform:translateX(-50%);top:45%;z-index:5;min-height:46px;border:3px solid #ffe45c;border-radius:99px;background:#e0245e;color:#fff;font:800 16px 'Outfit',sans-serif;padding:8px 18px;cursor:pointer;white-space:nowrap;animation:ocPulse 1s ease-in-out infinite}
+  @keyframes ocPulse{50%{transform:translateX(-50%) scale(1.08)}}
   .oc-ring{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;border:3px solid #fff;opacity:0;pointer-events:none;animation:ocRing 1.6s ease-out 2}
   @keyframes ocRing{0%{opacity:.9;transform:scale(.4)}100%{opacity:0;transform:scale(3)}}
   .oc-puff{position:absolute;left:4px;bottom:6px;width:18px;height:18px;border-radius:50%;background:#c7e86b;opacity:0;pointer-events:none;animation:ocPuff 1.4s ease-out}
   @keyframes ocPuff{15%{opacity:.95}100%{opacity:0;transform:translate(-56px,30px) scale(2.6)}}
   @keyframes ocSwim{50%{transform:translateY(-6px)}}
-  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff{animation:none!important}}`;
+  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark{animation:none!important}.oc-me{transition:none}}`;
   document.head.insertAdjacentHTML('beforeend','<style>'+css+NPC.css+'</style>');
 
   const G=()=>window.Game.kit;
@@ -103,19 +126,45 @@
       <span class="oc-tag">${mine?'You \u00B7 ':''}${esc(p.name)} \u00B7 Lv ${level}</span></button>`;
   }
 
+  // 打中后的样子：零件半掉下来，用电线吊着晃
+  const wire=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1} q ${(x2-x1)/2-18} ${(y2-y1)/2} ${(x2-x1)/2} ${(y2-y1)/2} t ${(x2-x1)/2} ${(y2-y1)/2}" fill="none" stroke="#211747" stroke-width="9" stroke-linecap="round"/><path d="M${x1} ${y1} q ${(x2-x1)/2-18} ${(y2-y1)/2} ${(x2-x1)/2} ${(y2-y1)/2} t ${(x2-x1)/2} ${(y2-y1)/2}" fill="none" stroke="#ff5a5a" stroke-width="3" stroke-linecap="round"/>`;
+  const spark=(x,y)=>`<path class="oc-spark" d="M${x} ${y-20}l6 14 15-6-9 13 11 11-16-2-3 16-8-14-14 7 7-14-11-11 16 3z" fill="#ffe45c" stroke="#f47920" stroke-width="3"/>`;
+  const dangle=(x,y,dx,dy,part,delay)=>`<g class="oc-dangle" style="transform-origin:${x}px ${y}px;animation-delay:${delay}s">${wire(x,y,x+dx,y+dy)}${part}</g>`;
+  function broken(kind){
+    const dark=kind==='x'?'#647a96':'#7f8ea8', body=kind==='x'?'#9fb4c9':'#b8c4d6';
+    let art=NPC[kind].replace('style="display:block"','style="display:block;overflow:visible"');
+    const open=art.slice(0,art.indexOf('>')+1);
+    return `${open}<g transform="rotate(9 142 100)"><path d="M110 52 L132 24 L160 52 Z" fill="${dark}"/><path d="M118 148 L134 172 L152 148 Z" fill="${dark}"/><rect x="52" y="48" width="180" height="104" rx="50" fill="${body}"/><path d="M108 50 l-10 30 16 18 -14 24 8 28" fill="none" stroke="#211747" stroke-width="6"/><circle cx="92" cy="70" r="5" fill="${dark}"/><circle cx="124" cy="130" r="5" fill="${dark}"/><rect x="160" y="70" width="58" height="40" rx="18" fill="#1f2b47"/><circle cx="178" cy="90" r="9" fill="#7ff6ff"/><path d="M196 84l12 12m0-12l-12 12" stroke="#ff5a5a" stroke-width="5" stroke-linecap="round"/><path d="M172 128 q18 -12 36 0" fill="none" stroke="#1f2b47" stroke-width="5" stroke-linecap="round"/></g>
+      ${dangle(62,100,-12,66,`<g transform="translate(-12 66) rotate(-70 50 100)"><path d="M62 100 L18 62 Q30 100 18 138 Z" fill="${dark}"/></g>`,0)}
+      ${dangle(204,96,26,62,`<circle cx="230" cy="166" r="19" fill="#fff" stroke="#1f2b47" stroke-width="6"/><circle cx="230" cy="169" r="8" fill="#1f2b47"/>`,-.6)}
+      ${dangle(166,52,50,8,`<g transform="translate(216 60) rotate(120)"><path d="M0 0 V-24" stroke="${dark}" stroke-width="7"/><circle cx="0" cy="-30" r="13" fill="#ffd23f"/></g>`,-.3)}
+      ${spark(62,92)}${spark(178,42)}</svg>`;
+  }
+  // Titan：最新打中的那个零件吊在电线上，下一次再打才掉
+  const HANG={Tail:[62,100,-22,46],Feel:[178,48,38,22],Top:[129,52,-62,40],Bot:[135,148,14,40],Gill:[108,100,-30,70]};
+
   function robot(kind,d){
     const done=(d.hit_today||[]).indexOf(kind)>=0, name=kind==='x'?'Roby X':'Roby Mini';
-    const pic=broke===kind?NPC['b'+kind]:done?'<span style="font-size:26px">\u{1F527}</span>':NPC[kind];
-    return `<button type="button" class="oc-pet${target===kind?' on':''}" data-pet="${kind}" style="left:${kind==='x'?70:2}%;top:80%">
+    const pic=done?broken(kind):NPC[kind];
+    return `<button type="button" class="oc-pet${target===kind?' on':''}${done?' oc-broken':''}${broke===kind?' oc-hit':''}" data-pet="${kind}" style="left:${kind==='x'?65:3}%;top:${done?69:80}%">
       <span class="oc-art">${pic}</span><span class="oc-tag"><b class="oc-npc">NPC</b>${name}</span></button>`;
   }
 
   function titan(d){
     const hits=d.titan.hits, order=['Tail','Feel','Top','Bot','Gill','Body'];
     let art=NPC.titan;
-    order.forEach((k,i)=>{ art=art.replace('T'+k,i<hits-(broke==='titan'?1:0)?'was':(broke==='titan'&&i===hits-1?'gone':'')); });
+    let loose='';
+    order.forEach((k,i)=>{
+      const hang=i===hits-1&&hits<6&&HANG[k];
+      if(hang){
+        const m=art.match(new RegExp('<g class="tp t'+k+' T'+k+'">(.*?)</g>'));
+        if(m){ const [x,y,dx,dy]=hang; art=art.replace(m[0],''); loose=dangle(x,y,dx,dy,`<g transform="translate(${dx} ${dy}) rotate(${dx<0?-28:28} ${x} ${y})">${m[1]}</g>`,0)+spark(x,y); return; }
+      }
+      art=art.replace('T'+k,i<hits?'was':'');
+    });
+    art=art.replace('</svg>',loose+'</svg>');
     art=art.replace(/width="\d+" height="\d+"/,'width="100%" height="84"');
-    return `<div class="oc-titan"><button type="button" class="oc-pet${target==='titan'?' on':''}" data-pet="titan" style="position:static;width:100%">
+    return `<div class="oc-titan"><button type="button" class="oc-pet${target==='titan'?' on':''}${broke==='titan'?' oc-hit':''}" data-pet="titan" style="position:static;width:100%">
       <span class="oc-art" style="height:84px">${hits>=6&&broke!=='titan'?'<span style="font-size:30px">\u{1F4A5}</span>':art}</span>
       <span class="oc-tag"><b class="oc-npc">NPC</b>Roby Titan</span></button>
       <div class="oc-hp" aria-label="${hits} of 6 hits">${[0,1,2,3,4,5].map(i=>`<i class="${i<hits?'hit':''}"></i>`).join('')}</div>
@@ -212,6 +261,68 @@
       const last=box.querySelector('.oc-list'); if(last) last.scrollIntoView({block:'nearest'});
     });
     if(mine.species==='manta') drag(box.querySelector('.oc-me img'),mine.colour);
+    paintSneak();
+  }
+
+  // 水母隐身：隐身 → 游到 Roby 背后 → 偷袭或 Boo → 游回来
+  const later=(ms,fn)=>timers.push(setTimeout(fn,ms));
+  function clearSneak(){ timers.forEach(clearTimeout); timers=[]; sneak=null; }
+  function sneakTarget(d){
+    const free=k=>k==='titan'?d.titan.hits<6:(d.hit_today||[]).indexOf(k)<0;
+    if((target==='mini'||target==='x'||target==='titan')&&free(target)) return target;
+    return ['mini','x','titan'].find(free)||null;
+  }
+  function startSneak(){
+    const d=G().data(); if(sneak||busy||!d) return;
+    sneak={to:sneakTarget(d),phase:'hide'};
+    draw(); G().play('soft');
+    later(1200,()=>{ sneak.phase='swim'; draw(); });
+    later(2600,()=>{ if(!sneak.to) return boo(); sneak.phase='ready'; draw(); later(7000,boo); });
+  }
+  function boo(){
+    if(!sneak) return;
+    timers.forEach(clearTimeout); timers=[];
+    sneak.phase='boo'; draw(); G().play('win');
+    later(1500,()=>{ clearSneak(); draw(); });
+  }
+  async function strike(){
+    if(!sneak||sneak.phase!=='ready'||busy) return;
+    timers.forEach(clearTimeout); timers=[];
+    target=sneak.to; sneak.phase='strike';
+    await attack(true);
+    later(1600,()=>{ clearSneak(); draw(); });
+  }
+  // 每次重画后把隐身状态补回去
+  function paintSneak(){
+    const box=el(); if(!box||!sneak) return;
+    const sea=box.querySelector('.oc-sea'), pet=box.querySelector('.oc-me'), skillBtn=box.querySelector('.oc-skill'), d=G().data();
+    const foe=sneak.to&&box.querySelector('[data-pet="'+sneak.to+'"]');
+    const add=(host,cls,text,tag)=>{ const n=document.createElement(tag||'div'); n.className=cls; n.textContent=text; host.appendChild(n); return n; };
+    if(skillBtn) skillBtn.remove();
+    const hidden=sneak.phase==='hide'||sneak.phase==='swim'||sneak.phase==='ready';
+    if(hidden) pet.classList.add('oc-hidden');
+    if(sneak.phase==='hide'){
+      add(sea,'oc-say','Shh\u2026 you\u2019re hidden!').setAttribute('role','status');
+      for(let i=0;i<14;i++){ const b=add(pet,'oc-burst',''), a=i/14*Math.PI*2; b.style.setProperty('--x',Math.round(Math.cos(a)*90)+'px'); b.style.setProperty('--y',Math.round(Math.sin(a)*75)+'px'); b.style.animationDelay=(i%3*.12)+'s'; }
+      return;
+    }
+    if(foe){
+      // 停在目标靠近海中央的一侧
+      const s=sea.getBoundingClientRect(), f=foe.getBoundingClientRect();
+      const left=f.left+f.width/2<s.left+s.width/2, up=f.top+f.height/2>s.top+s.height/2;
+      const dx=f.left+f.width/2-s.left+(left?1:-1)*s.width*.2-(pet.offsetLeft+pet.offsetWidth/2);
+      const dy=f.top+f.height/2-s.top+(up?-1:1)*55-(pet.offsetTop+pet.offsetHeight/2);
+      const move='translate('+Math.round(dx)+'px,'+Math.round(dy)+'px)';
+      if(sneak.phase==='swim'&&!sneak.moved){ sneak.moved=true; pet.getBoundingClientRect(); }
+      else pet.style.transition='none';
+      pet.style.transform=move;
+      if(sneak.phase==='swim'||sneak.phase==='ready'){ foe.classList.add('oc-look'); add(foe,'oc-huh','?','i'); }
+    }
+    if(sneak.phase==='ready'){
+      const has=d.cards>0, b=add(sea,'oc-sneak',has?'\u26A1 Sneak Attack!':'\u{1F0CF} Get a card at S&T','button');
+      b.type='button'; b.onclick=has?strike:()=>{ close(); selectTopicById('synthesis'); };
+    }
+    if(sneak.phase==='boo'){ add(sea,'oc-say','Boo! \u{1F47B}').setAttribute('role','status'); if(foe) foe.classList.add('oc-scared'); }
   }
 
   function frame(img,colour,i){ const f=FRAMES[((i%7)+7)%7]; img.src=`ocean/manta-${colour}-${f[0]}.png`; img.style.transform='scaleX('+f[1]+')'; }
@@ -227,12 +338,14 @@
     const host=el()&&el().querySelector('.oc-me .oc-art'), d=G().data(); if(!host||!d||!d.pet) return;
     const kind=(SKILL[d.pet.species]||[])[1];
     if(kind==='flip'){ const img=host.querySelector('img'); [5,4,3,2,1,0,1,2,3,4,5,6].forEach((n,i)=>setTimeout(()=>frame(img,d.pet.colour,n),i*130)); return; }
-    if(kind==='dash'||kind==='vanish'){ const c='oc-'+kind; host.classList.remove(c); void host.offsetWidth; host.classList.add(c); setTimeout(()=>host.classList.remove(c),3100); return; }
+    if(kind==='vanish') return startSneak();
+    if(sneak) return;
+    if(kind==='dash'){ const c='oc-'+kind; host.classList.remove(c); void host.offsetWidth; host.classList.add(c); setTimeout(()=>host.classList.remove(c),3100); return; }
     const bits=[0,1,2].map(i=>{ const s=document.createElement('span'); s.className=kind==='sense'?'oc-ring':'oc-puff'; s.style.animationDelay=(i*.25)+'s'; host.appendChild(s); return s; });
     setTimeout(()=>bits.forEach(s=>s.remove()),3600);
   }
 
-  async function attack(){
+  async function attack(sneaky){
     if(busy||!target) return;
     busy=true; draw();
     const t=target, npc=t==='mini'||t==='x'||t==='titan';
@@ -241,7 +354,7 @@
       if(!r||!r.ok){ G().toast((r&&r.msg)||'That did not work. Please try again.','soft'); await G().refresh(); }
       else{
         G().set(r.state);
-        chomp=r.blocked?'\u{1F6E1}\uFE0F Blocked by a shield!':r.defeated?'Titan defeated! +15 energy':'Chomp! +5 energy';
+        chomp=r.blocked?'\u{1F6E1}\uFE0F Blocked by a shield!':r.defeated?'Titan defeated! +15 energy':sneaky===true?'Sneak hit! +5 energy':'Chomp! +5 energy';
         if(npc) broke=t;
         G().play(r.blocked?'soft':r.defeated?'energy':'win');
         setTimeout(()=>{ chomp=''; broke=null; draw(); },2600);
@@ -255,10 +368,10 @@
     const box=document.createElement('div');
     box.className='oc'; box.id='ocean'; box.setAttribute('role','dialog'); box.setAttribute('aria-label','My Ocean');
     document.body.appendChild(box);
-    target=null; panel=null; chomp=''; broke=null;
+    target=null; panel=null; chomp=''; broke=null; clearSneak();
     draw();
     await G().refresh(true); draw();
   }
-  function close(){ const b=el(); if(b) b.remove(); }
+  function close(){ clearSneak(); const b=el(); if(b) b.remove(); }
   window.Ocean={open,close,draw};
 })();
