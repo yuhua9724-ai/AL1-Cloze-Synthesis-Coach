@@ -1243,7 +1243,7 @@ async function loadClozeFill(rows) {
       const nums = [];
       (p.passage || '').replace(/\((\d{1,2})\)/g, (m, n) => { if (!nums.includes(n)) nums.push(n); });
       const fill = {};
-      nums.forEach((n, i) => { const w = toAnswerList(p.answers[keys[i]])[0]; if (w) fill[n] = w; });
+      nums.forEach((n, i) => { const list = toAnswerList(p.answers[keys[i]]); if (list.length) fill[n] = list; });
       window._clozeFill[p.id] = fill;
     });
   } catch(e) { console.warn('load cloze fill failed', e); }
@@ -1477,9 +1477,13 @@ function renderWrongCard(q) {
       html = html.replace(marker, `<input type="text" class="fill-blank wrong-inline-blank" id="wretry-${q.id}-${b.blank_num}" onkeydown="if(event.key==='Enter')tryWrongFillInMulti('${q.id}')"/>`);
     });
     const fill = (window._clozeFill || {})[q.source_id] || {};
-    html = html.replace(/\((\d{1,2})\)(\s*_{2,})?/g, (m, n) => fill[n] ? `<strong style="text-decoration:underline">${stEscapeHtml(fill[n])}</strong>` : m);
+    html = html.replace(/\((\d{1,2})\)(\s*_{2,})?/g, (m, n) => fill[n] ? `<strong style="text-decoration:underline">${stEscapeHtml(fill[n][0])}</strong>` : m);
     questionHtml = html;
-    (window._wrongBlanksData ||= {})[q.id] = blanksArr;
+    (window._wrongBlanksData ||= {})[q.id] = blanksArr.map(b => {
+      const now = fill[b.blank_num], old = toAnswerList(b.correct_answer)[0];
+      // 题库里后来加的备选答案，旧卡片也认
+      return now && now.includes(old) ? Object.assign({}, b, { correct_answer: now }) : b;
+    });
     bodyHtml = '<button class="wrong-retry-btn" onclick="tryWrongFillInMulti(\'' + q.id + '\')">Check</button>'
       + '<div class="wrong-retry-feedback" id="wfeedback-' + q.id + '"></div>'
       + '<div id="whint-' + q.id + '" style="display:none;margin-top:8px;font-size:13px;color:var(--text-dim);line-height:1.6;padding:6px 10px;background:var(--dark3);border-radius:6px;"></div>';
@@ -1567,7 +1571,11 @@ function tryWrongFillInMulti(id) {
         if (typeof exp === 'string') hintText = exp;
         else if (exp.explanation) hintText = exp.explanation.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
       }
-      hints.push('<div style="margin-bottom:6px;"><strong>(' + b.blank_num + ')</strong> ' + (toAnswerList(b.correct_answer)[0] || b.correct_answer) + (hintText ? ' — ' + hintText : '') + '</div>');
+      const typed = (input.value || '').trim();
+      hints.push('<div style="margin-bottom:10px;color:var(--text);">'
+        + '<div>(' + b.blank_num + ') You wrote: <strong style="color:#c0392b">' + (typed ? stEscapeHtml(typed) : '(nothing)') + '</strong></div>'
+        + '<div style="font-size:17px;">Correct answer: <strong style="color:#15803d">' + stEscapeHtml(toAnswerList(b.correct_answer).join(' / ')) + '</strong></div>'
+        + (hintText ? '<div>' + hintText + '</div>' : '') + '</div>');
     }
   });
   const btn = card.querySelector('.wrong-retry-btn');
