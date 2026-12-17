@@ -122,9 +122,14 @@
   @keyframes ocDash{35%{transform:translateX(90px) scale(1.1)}60%{transform:translateX(-70px)}}
   .oc-me{transition:transform 1.2s ease-in-out}
   .oc-hidden{z-index:3!important}
-  .oc-hidden .oc-art{opacity:.42;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 12px #9ff6ff);animation:ocSwim 1.2s ease-in-out infinite,ocShimmer .9s ease-in-out infinite alternate}
-  .oc-hidden .oc-tag{opacity:.5}
-  @keyframes ocShimmer{from{opacity:.25}to{opacity:.55}}
+  .oc-hidden .oc-art{animation:ocSwim 1.6s ease-in-out infinite}
+  .oc-hidden .oc-art>svg:not(.oc-eyes),.oc-hidden .oc-art>span{opacity:0}
+  .oc-fading .oc-art>svg:not(.oc-eyes),.oc-fading .oc-art>span{animation:ocGo .9s ease-in}
+  .oc-hidden .oc-tag,.oc-hidden .oc-halo{opacity:0}
+  @keyframes ocGo{from{opacity:1}}
+  .oc-eyes{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 4px #fff)}
+  .oc-eyes .look{animation:ocGlance 1.8s ease-in-out infinite}
+  @keyframes ocGlance{0%,20%,100%{transform:translate(0,0)}35%,50%{transform:translate(-4px,0)}65%,85%{transform:translate(4px,0)}}
   .oc-burst{position:absolute;left:50%;top:45%;width:16px;height:16px;margin:-8px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid #fff;pointer-events:none;animation:ocBurst 1.1s ease-out forwards}
   @keyframes ocBurst{to{transform:translate(var(--x),var(--y)) scale(1.7);opacity:0}}
   .oc-say{position:absolute;left:50%;top:36%;transform:translateX(-50%);z-index:4;white-space:nowrap;font-weight:800;font-size:17px;color:#211747;background:#fff;border-radius:99px;padding:7px 16px;animation:seaPop .35s ease-out;pointer-events:none}
@@ -141,7 +146,7 @@
   .oc-puff{position:absolute;left:4px;bottom:6px;width:18px;height:18px;border-radius:50%;background:#c7e86b;opacity:0;pointer-events:none;animation:ocPuff 1.4s ease-out}
   @keyframes ocPuff{15%{opacity:.95}100%{opacity:0;transform:translate(-56px,30px) scale(2.6)}}
   @keyframes ocSwim{50%{transform:translateY(-6px)}}
-  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark,.oc-eye-swing,.oc-eye-bob,.oc-pupil,.oc-bub,.oc-mad,.oc-angry .oc-art{animation:none!important}.oc-me{transition:none}}`;
+  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark,.oc-eye-swing,.oc-eye-bob,.oc-pupil,.oc-bub,.oc-mad,.oc-angry .oc-art,.oc-eyes .look,.oc-hidden .oc-art>svg{animation:none!important}.oc-me{transition:none}}`;
   document.head.insertAdjacentHTML('beforeend','<style>'+css+NPC.css+'</style>');
 
   const G=()=>window.Game.kit;
@@ -417,7 +422,11 @@
     const add=(host,cls,text,tag)=>{ const n=document.createElement(tag||'div'); n.className=cls; n.textContent=text; host.appendChild(n); return n; };
     if(skillBtn) skillBtn.remove();
     const hidden=sneak.phase==='hide'||sneak.phase==='swim'||sneak.phase==='ready';
-    if(hidden) pet.classList.add('oc-hidden');
+    if(hidden){
+      // 身体完全消失，只剩一双大眼睛
+      pet.classList.add('oc-hidden'); if(sneak.phase==='hide') pet.classList.add('oc-fading');
+      pet.querySelector('.oc-art').insertAdjacentHTML('beforeend','<svg class="oc-eyes" viewBox="0 0 120 124" aria-label="Invisible jellyfish">'+[45,75].map(x=>`<circle cx="${x}" cy="46" r="11.5" fill="#fff" stroke="#211747" stroke-width="1.5"/><g class="look"><circle cx="${x+2}" cy="47" r="7" fill="#211747"/><circle cx="${x+4.5}" cy="44" r="2.6" fill="#fff"/></g>`).join('')+'</svg>');
+    }
     if(sneak.phase==='hide'){
       add(sea,'oc-say','Shh\u2026 you\u2019re hidden!').setAttribute('role','status');
       for(let i=0;i<14;i++){ const b=add(pet,'oc-burst',''), a=i/14*Math.PI*2; b.style.setProperty('--x',Math.round(Math.cos(a)*90)+'px'); b.style.setProperty('--y',Math.round(Math.sin(a)*75)+'px'); b.style.animationDelay=(i%3*.12)+'s'; }
