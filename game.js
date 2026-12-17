@@ -89,8 +89,8 @@
   function play(kind){
     if(!ac||muted()||Date.now()-lastSound<1200)return;
     lastSound=Date.now();
-    const notes=kind==='win'?[523,659,784,1047]:[440,370];
-    const step=kind==='win'?.09:.18;
+    const notes={energy:[392,523,659,784,1047,784,1047,1319],win:[523,659,784,1047],soft:[440,370]}[kind];
+    const step=kind==='soft'?.18:.09;
     notes.forEach((f,i)=>{
       const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*step;
       o.type='sine';o.frequency.value=f;
@@ -116,8 +116,8 @@
     return `<button type="button" class="sea-tile" data-go="${go}" aria-label="${label}" style="--bg:${bg};--edge:${edge}">${icon}<b>${name}</b><span class="sea-pill">${pill}</span>${extra||''}</button>`;
   }
 
-  function toast(text){
-      play('win');
+  function toast(text,sound){
+      play(sound||'win');
       const t=document.createElement('div');
       t.className='sea-toast';t.setAttribute('role','status');t.textContent=text;
       document.body.appendChild(t);setTimeout(()=>t.remove(),2800);
@@ -170,9 +170,9 @@
       if(!currentUser||currentUser.id!==user||!d)return null;
       if(last){
         const gains=[];
-        if(d.energy>last.energy) gains.push('\u26A1 +'+(d.energy-last.energy)+' energy!');
+        if(d.energy>last.energy) gains.push('\u26A1 +'+(d.energy-last.energy)+' energy arrived!');
         if(d.cards>last.cards) gains.push('\u{1F988} +'+(d.cards-last.cards)+' attack card!');
-        if(gains.length) toast(gains.join('  '));
+        if(gains.length) toast(gains.join('  '), d.energy>last.energy?'energy':'win');
       }
       if(d.pet){
         try{
@@ -263,7 +263,7 @@
     const got=after.energy-before.energy, wrong=r.total-r.correct;
     if(r.redo){
       if(r.correct*15<12*r.total) return box('sad','<b>Not fixed yet.</b> Get 12 of 15 to clear it.','Try again');
-      return got>0 ? box('happy','<b>\u26A1 +'+got+' energy! Fixed!</b>') : '';
+      return got>0 ? box('happy','<b>\u26A1 +'+got+' energy arrived! Well done!</b>') : '';
     }
     if(got>0) return box('happy','<b>\u26A1 +'+got+' energy!</b>', wrong&&r.firstTry?'Fix it for +5 more':'');
     if(r.firstTry) return box('sad','<b>Oops! '+r.correct+' of '+r.total+'.</b> Get 12 in My Mistakes for +5!','Fix it and earn +5');
