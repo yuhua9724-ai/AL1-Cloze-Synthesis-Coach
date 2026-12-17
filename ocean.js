@@ -10,7 +10,7 @@
   const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Speed Charge','dash'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible','vanish'],manta:['Belly Flip','flip']};
   const FRAMES=[['d',-1],['a',-1],['b',-1],['c',1],['b',1],['a',1],['d',1]];
   const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53]];
-  let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[];
+  let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], fierce=null;
 
   const css=`
   .oc{position:fixed;inset:0;z-index:390;background:#f6f5fc;overflow-y:auto;color:#211747;font-family:'Outfit',sans-serif}
@@ -41,6 +41,35 @@
   .oc-hp i{width:11px;height:8px;border-radius:3px;background:#fff}
   .oc-hp i.hit{background:#e0245e}
   .oc-titan .was{opacity:0}
+  .oc-head b{white-space:nowrap}
+  .oc .oc-sound{position:absolute;left:8px;top:8px;z-index:2;width:38px;height:38px;border-radius:50%;border:2px solid #ffd23f;background:#fff;font-size:17px;cursor:pointer;padding:0}
+  .oc-me.oc-angry{z-index:3}
+  .oc-angry .oc-art{animation:ocRage .11s linear infinite}
+  .oc-angry .oc-art>svg,.oc-angry .oc-art>span,.oc-angry .oc-art>img{scale:1.3;filter:drop-shadow(0 0 4px #ff2d55) drop-shadow(0 0 14px #ff2d55)}
+  .oc-face{position:absolute;inset:0;width:100%;height:100%;scale:1.3;pointer-events:none;overflow:visible}
+  @keyframes ocRage{25%{transform:translateX(-4px) rotate(-4deg)}75%{transform:translateX(4px) rotate(4deg)}}
+  .oc-grr{position:absolute;left:50%;top:-34px;z-index:5;transform:translateX(-50%) rotate(-6deg);white-space:nowrap;font:900 25px 'Outfit',sans-serif;font-style:normal;color:#fff;background:#e0245e;border:3px solid #ffe45c;border-radius:14px;padding:2px 12px;animation:seaPop .25s ease-out;pointer-events:none}
+  .oc-mad{position:absolute;right:0;top:-6px;font-size:28px;font-style:normal;animation:ocRage .2s linear infinite;pointer-events:none}
+  .oc-me.oc-lunge{transition:transform .26s cubic-bezier(.6,0,1,.6)!important}
+  .oc-pow{position:absolute;z-index:6;font-size:74px;line-height:1;transform:translate(-50%,-50%);animation:ocPow .6s ease-out forwards;pointer-events:none}
+  @keyframes ocPow{0%{scale:.2}40%{scale:1.3}100%{scale:1.1;opacity:0}}
+  .oc-tour{position:fixed;inset:0;z-index:395;font-family:'Outfit',sans-serif}
+  .oc-hole{position:absolute;border-radius:18px;border:3px solid #ffe45c;box-shadow:0 0 0 9999px rgba(16,10,48,.74),0 0 18px 4px #ffe45c;transition:all .35s ease;pointer-events:none}
+  .oc-finger{position:absolute;font-size:34px;line-height:1;pointer-events:none;animation:ocTap .8s ease-in-out infinite alternate}
+  @keyframes ocTap{to{transform:translateY(10px)}}
+  .oc-guide{position:absolute;left:50%;transform:translateX(-50%);width:min(360px,calc(100% - 24px));box-sizing:border-box;background:#fff;color:#211747;border:3px solid #5b41ec;border-radius:20px;padding:12px;animation:ocIn .3s ease-out}
+  @keyframes ocIn{from{opacity:0;margin-top:14px}}
+  .oc-guide .who{display:flex;gap:10px;align-items:center}
+  .oc-guide .face{flex:none;width:56px;height:56px;display:flex;align-items:center;justify-content:center;animation:ocSwim 2s ease-in-out infinite}
+  .oc-guide .face>*{max-width:100%;max-height:100%}
+  .oc-guide b{display:block;font-size:17px}
+  .oc-guide p{margin:2px 0 0;font-size:14px;line-height:1.4}
+  .oc-guide .act{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px}
+  .oc-guide .dots{display:flex;gap:5px}.oc-guide .dots i{width:8px;height:8px;border-radius:50%;background:#d9d6ea}.oc-guide .dots i.on{background:#f47920}
+  .oc-guide button{font:800 15px 'Outfit',sans-serif;border:0;border-radius:99px;min-height:42px;cursor:pointer}
+  .oc-guide .skip{background:none;color:#7a749c;padding:0 4px;font-size:13px}
+  .oc-guide .next{background:#f47920;color:#fff;padding:0 22px;box-shadow:0 3px 0 #b95a10}
+  @media (prefers-reduced-motion:reduce){.oc-hole{transition:none}.oc-finger,.oc-guide,.oc-guide .face{animation:none}}
   .oc-tag{position:relative;z-index:2}
   .oc-broken{width:32%}.oc-broken .oc-art{height:106px;align-items:flex-start;padding-top:4px}.oc-broken .oc-art>svg{overflow:visible;width:100px;height:74px;max-width:88%}
   .oc-hit .oc-art{animation:ocJolt .18s linear 7}
@@ -48,6 +77,14 @@
   @keyframes ocJolt{25%{transform:translate(-7px,2px) rotate(-7deg)}75%{transform:translate(7px,-2px) rotate(7deg)}}
   .oc-dangle{transform-box:view-box;animation:ocDangle 1.3s ease-in-out infinite alternate}
   @keyframes ocDangle{from{transform:rotate(-11deg)}to{transform:rotate(11deg)}}
+  .oc-eye-swing{transform-box:view-box;animation:ocEyeSwing 2.8s cubic-bezier(.45,0,.55,1) infinite}
+  @keyframes ocEyeSwing{0%,100%{transform:rotate(-30deg)}30%{transform:rotate(14deg)}48%{transform:rotate(34deg)}75%{transform:rotate(-8deg)}}
+  .oc-eye-bob{transform-box:view-box;animation:ocEyeBob 1.3s ease-in-out infinite alternate}
+  @keyframes ocEyeBob{from{transform:translate(-5px,-9px) rotate(-7deg)}to{transform:translate(7px,12px) rotate(9deg)}}
+  .oc-pupil{animation:ocPupil 1.1s linear infinite}
+  @keyframes ocPupil{0%,100%{transform:translate(0,-8px)}25%{transform:translate(8px,0)}50%{transform:translate(0,8px)}75%{transform:translate(-8px,0)}}
+  .oc-bub{transform-box:view-box;opacity:0;animation:ocBub 2.4s ease-in infinite}
+  @keyframes ocBub{15%{opacity:.95}100%{opacity:0;transform:translate(14px,-120px)}}
   .oc-spark{transform-box:fill-box;transform-origin:center;animation:ocSpark .55s steps(2,end) infinite}
   @keyframes ocSpark{50%{opacity:0;transform:scale(.5) rotate(40deg)}}
   .oc-box{margin:10px 12px 0;background:#fff;border:2px solid #d9d6ea;border-radius:18px;padding:12px}
@@ -104,7 +141,7 @@
   .oc-puff{position:absolute;left:4px;bottom:6px;width:18px;height:18px;border-radius:50%;background:#c7e86b;opacity:0;pointer-events:none;animation:ocPuff 1.4s ease-out}
   @keyframes ocPuff{15%{opacity:.95}100%{opacity:0;transform:translate(-56px,30px) scale(2.6)}}
   @keyframes ocSwim{50%{transform:translateY(-6px)}}
-  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark{animation:none!important}.oc-me{transition:none}}`;
+  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark,.oc-eye-swing,.oc-eye-bob,.oc-pupil,.oc-bub,.oc-mad,.oc-angry .oc-art{animation:none!important}.oc-me{transition:none}}`;
   document.head.insertAdjacentHTML('beforeend','<style>'+css+NPC.css+'</style>');
 
   const G=()=>window.Game.kit;
@@ -136,7 +173,8 @@
     const open=art.slice(0,art.indexOf('>')+1);
     return `${open}<g transform="rotate(9 142 100)"><path d="M110 52 L132 24 L160 52 Z" fill="${dark}"/><path d="M118 148 L134 172 L152 148 Z" fill="${dark}"/><rect x="52" y="48" width="180" height="104" rx="50" fill="${body}"/><path d="M108 50 l-10 30 16 18 -14 24 8 28" fill="none" stroke="#211747" stroke-width="6"/><circle cx="92" cy="70" r="5" fill="${dark}"/><circle cx="124" cy="130" r="5" fill="${dark}"/><rect x="160" y="70" width="58" height="40" rx="18" fill="#1f2b47"/><circle cx="178" cy="90" r="9" fill="#7ff6ff"/><path d="M196 84l12 12m0-12l-12 12" stroke="#ff5a5a" stroke-width="5" stroke-linecap="round"/><path d="M172 128 q18 -12 36 0" fill="none" stroke="#1f2b47" stroke-width="5" stroke-linecap="round"/></g>
       ${dangle(62,100,-12,66,`<g transform="translate(-12 66) rotate(-70 50 100)"><path d="M62 100 L18 62 Q30 100 18 138 Z" fill="${dark}"/></g>`,0)}
-      ${dangle(204,96,26,62,`<circle cx="230" cy="166" r="19" fill="#fff" stroke="#1f2b47" stroke-width="6"/><circle cx="230" cy="169" r="8" fill="#1f2b47"/>`,-.6)}
+      <g class="oc-eye-swing" style="transform-origin:204px 96px"><g class="oc-eye-bob" style="transform-origin:218px 130px">${wire(204,96,230,166)}<circle cx="230" cy="172" r="30" fill="#fff" stroke="#1f2b47" stroke-width="7"/><g class="oc-pupil"><circle cx="230" cy="172" r="14" fill="#2f86e8"/><circle cx="230" cy="172" r="8" fill="#1f2b47"/><circle cx="225" cy="166" r="4" fill="#fff"/></g></g></g>
+      ${[0,1,2].map(i=>`<circle class="oc-bub" cx="${214+i*14}" cy="${150-i*8}" r="${9-i*2}" fill="rgba(255,255,255,.5)" stroke="#fff" stroke-width="3" style="animation-delay:${i*.8}s"/>`).join('')}
       ${dangle(166,52,50,8,`<g transform="translate(216 60) rotate(120)"><path d="M0 0 V-24" stroke="${dark}" stroke-width="7"/><circle cx="0" cy="-30" r="13" fill="#ffd23f"/></g>`,-.3)}
       ${spark(62,92)}${spark(178,42)}</svg>`;
   }
@@ -227,8 +265,9 @@
     if(panel==='log') lower=`<div class="oc-box oc-list"><b>\u{1F4DC} Battle Log</b>${(d.log||[]).length?d.log.map(l=>`<div>${logText(l)}</div>`).join(''):'<div>No battles yet.</div>'}<button type="button" class="sea-btn" data-act="log">Close</button></div>`;
     const noCards=d.cards<1;
     box.innerHTML=`<div class="oc-in">
-      <div class="oc-head"><button type="button" data-act="close">\u2039 Practice</button><b>My Ocean</b><span class="oc-cards">Attack cards: ${d.cards}</span></div>
+      <div class="oc-head"><button type="button" data-act="close">\u2039 Practice</button><b>My Ocean</b><button type="button" data-act="help" aria-label="How to play">? Help</button><span class="oc-cards">Attack cards: ${d.cards}</span></div>
       <div class="oc-sea">
+        <button type="button" class="sea-mute oc-sound" data-act="sound" aria-label="${G().muted()?'Turn sound on':'Turn sound off'}">${G().muted()?'\u{1F507}':'\u{1F50A}'}</button>
         <button type="button" class="oc-log" data-act="log">\u{1F4DC} Battle Log</button>
         ${titan(d)}
         ${(d.others||[]).slice(0,6).map((p,i)=>petButton(p,false,SLOTS[i])).join('')}
@@ -238,7 +277,7 @@
         ${chomp?`<div class="oc-chomp" role="status">${chomp}</div>`:''}
       </div>
       ${d.hurt?`<div class="oc-box oc-hurt"><b>Ouch! ${esc(d.hurt.by)} bit you.</b><div>Get 5 right in Cloze or S&amp;T to heal: <b>${d.hurt.done} / 5</b></div><div style="font-size:13px">Your level and energy are safe. Heal to get a shield and +10 energy.</div><button type="button" class="sea-btn" data-go="cloze" style="margin-top:8px;width:100%">Answer to heal</button></div>`:''}
-      <div class="oc-box"><div class="oc-row">
+      <div class="oc-box oc-energy"><div class="oc-row">
         <div class="oc-lv">${small(G().art(mine.species,mine.colour,mine.style))}Lv ${level} now</div>
         <div style="flex:1;min-width:0"><div class="sea-row"><span>\u26A1 Energy</span><span style="color:#5b41ec">${d.energy}${next?' / '+next:''}</span></div>
           <div class="sea-bar"><div style="width:${next?Math.round((d.energy-prev)/(next-prev)*100):100}%"></div></div>
@@ -257,11 +296,89 @@
       if(a==='close') return close();
       if(a==='attack') return attack();
       if(a==='skill') return useSkill();
+      if(a==='help') return startTour();
+      if(a==='sound') return window.Game.toggleMute();
       panel=panel===a?null:a; draw();
       const last=box.querySelector('.oc-list'); if(last) last.scrollIntoView({block:'nearest'});
     });
     if(mine.species==='manta') drag(box.querySelector('.oc-me img'),mine.colour);
     paintSneak();
+    paintFierce();
+    paintTour();
+  }
+
+  // ── 攻击状态：每种宠物单独画一张凶脸（皱眉、瞪眼、龇牙），蓄力后猛扑过去 ──
+  const L='#211747';
+  const brow=(x1,y1,x2,y2,w)=>`<path d="M${x1} ${y1} L${x2} ${y2}" stroke="${L}" stroke-width="${w}" stroke-linecap="round"/>`;
+  // 怒眼：红眼珠缩小盖在原来的眼睛上
+  const eye=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><circle cx="${x}" cy="${y+r*.15}" r="${r*.58}" fill="#e0123f"/><circle cx="${x}" cy="${y+r*.15}" r="${r*.25}" fill="${L}"/>`;
+  // 龇牙大嘴：中心 x,y，半宽 a，高 h
+  const fangs=(x,y,a,h)=>`<path d="M${x-a} ${y} Q${x} ${y-h*.45} ${x+a} ${y} Q${x} ${y+h*1.7} ${x-a} ${y}Z" fill="#8f1031" stroke="${L}" stroke-width="${a*.13}" stroke-linejoin="round"/><path d="M${x-a*.82} ${y-h*.05} l${a*.27} ${h*.7} l${a*.27} ${-h*.78} l${a*.28} ${h*.45} l${a*.28} ${-h*.45} l${a*.27} ${h*.78} l${a*.27} ${-h*.7}" fill="#fff" stroke="${L}" stroke-width="${a*.06}" stroke-linejoin="round"/>`;
+  const FACE={
+    jellyfish:eye(45,46,11.5)+eye(75,46,11.5)+brow(30,28,56,41,6)+brow(90,28,64,41,6)+fangs(60,65,16,13),
+    octopus:eye(46,46,9)+eye(74,46,9)+brow(33,31,56,43,5.5)+brow(87,31,64,43,5.5)+fangs(60,62,15,12),
+    fish:eye(92,33,8)+brow(78,19,103,31,5)+fangs(101,47,11,10),
+    shark:eye(54,135,17)+eye(236,93,13)+brow(30,104,80,128,13)+brow(214,86,258,58,13)+fangs(152,122,34,28),
+    reefshark:eye(124,42,6)+brow(110,28,138,41,5)+fangs(128,53,15,10),
+    manta:eye(420,120,13)+brow(392,92,440,116,10)+fangs(428,142,24,20)};
+  function paintFierce(){
+    const box=el(); if(!box||!fierce) return;
+    const pet=box.querySelector('.oc-me'), art=pet.querySelector('.oc-art'), d=G().data(), sp=d.pet.species;
+    pet.classList.add('oc-angry');
+    if(sp==='manta'){
+      const img=art.querySelector('img'); if(img){ img.src=`ocean/manta-${d.pet.colour}-d.png`; img.style.transform=''; }
+      art.insertAdjacentHTML('beforeend','<svg class="oc-face" viewBox="0 0 460 201" aria-hidden="true">'+FACE.manta+'</svg>');
+    }else{
+      const svg=art.querySelector('svg'); if(svg) svg.insertAdjacentHTML('beforeend','<g class="oc-fierce">'+FACE[sp]+'</g>');
+    }
+    art.insertAdjacentHTML('beforeend','<i class="oc-mad">\u{1F4A2}</i>'+(fierce==='windup'?'<i class="oc-grr">GRRR!</i>':''));
+  }
+  const pause=ms=>new Promise(r=>setTimeout(r,ms));
+  async function pounce(t){
+    const box=el(); if(!box) return;
+    const sea=box.querySelector('.oc-sea'), pet=box.querySelector('.oc-me'), foe=box.querySelector('[data-pet="'+t+'"]');
+    if(!pet||!foe) return;
+    const s=sea.getBoundingClientRect(), f=foe.getBoundingClientRect(), x=f.left+f.width/2-s.left, y=f.top+f.height/2-s.top;
+    fierce='lunge'; const g=pet.querySelector('.oc-grr'); if(g) g.remove();
+    pet.classList.add('oc-lunge');
+    pet.style.transform='translate('+Math.round(x-(pet.offsetLeft+pet.offsetWidth/2))+'px,'+Math.round(y-(pet.offsetTop+pet.offsetHeight/2))+'px)';
+    await pause(270);
+    G().sfx('bite');
+    sea.insertAdjacentHTML('beforeend','<div class="oc-pow" style="left:'+Math.round(x)+'px;top:'+Math.round(y)+'px">\u{1F4A5}</div>');
+    await pause(380);
+  }
+
+  // ── 新手引导：第一次进海洋时一步步带着走；右上角 ? Guide 可以重看 ──
+  const TOUR=[
+    ['.oc-me','Welcome to your Ocean!','This is your Sea Buddy. Let me show you how to play.'],
+    ['.oc-p2','1. Win an attack card','Get 4 of 5 right in S&T and you win one card.'],
+    ['[data-pet="mini"]','2. Pick a target','Tap a Roby. It is a robot, so attack as you like!'],
+    ['.oc-attack, .oc-cards','3. Attack!','With a card, press the red button. A hit gives you +5 energy.'],
+    ['.oc-energy','4. Level up','Cloze and Fix Mistakes give energy. At Level 3 you can bite classmates, and they can bite you.'],
+    ['.oc-me','5. Show off','Tap your buddy to use its special skill. Have fun!']];
+  let step=-1;
+  const seenKey=()=>'al1_ocean_tour_'+((G().data()||{}).me||'');
+  function seen(){ try{ return !!localStorage.getItem(seenKey()); }catch(e){ return false; } }
+  function startTour(){ clearSneak(); target=null; panel=null; step=0; draw(); }
+  function endTour(){ step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); try{ localStorage.setItem(seenKey(),'1'); }catch(e){} const b=el(); if(b) b.scrollTop=0; }
+  function paintTour(){
+    const box=el(), d=G().data(); if(step<0||!box||!d) return;
+    const [sel,title,text]=TOUR[step], aim=box.querySelector(sel.split(', ')[0])||box.querySelector(sel.split(', ').pop()); if(!aim) return;
+    let t=document.getElementById('oc-tour');
+    if(!t){ t=document.createElement('div'); t.id='oc-tour'; t.className='oc-tour'; t.setAttribute('role','dialog'); t.setAttribute('aria-label','How to play'); t.innerHTML='<div class="oc-hole"></div><div class="oc-finger" aria-hidden="true">\u{1F446}</div><div class="oc-guide"></div>'; document.body.appendChild(t); }
+    aim.scrollIntoView({block:'center'});
+    const r=aim.getBoundingClientRect(), hole=t.querySelector('.oc-hole'), tip=t.querySelector('.oc-guide'), hand=t.querySelector('.oc-finger');
+    Object.assign(hole.style,{left:r.left-6+'px',top:r.top-6+'px',width:r.width+12+'px',height:r.height+12+'px'});
+    const last=step===TOUR.length-1;
+    tip.innerHTML=`<div class="who"><div class="face">${G().art(d.pet.species,d.pet.colour,d.pet.style)}</div><div><b>${title}</b><p>${esc(text)}</p></div></div>
+      <div class="act"><button type="button" class="skip">${last?'':'Skip'}</button><span class="dots">${TOUR.map((x,i)=>`<i class="${i===step?'on':''}"></i>`).join('')}</span><button type="button" class="next">${last?'Let\u2019s play!':'Next'}</button></div>`;
+    const below=innerHeight-r.bottom, h=tip.offsetHeight;
+    const under=below>h+60;
+    tip.style.top=(under?r.bottom+52:Math.max(8,r.top-h-20))+'px';
+    hand.style.display=under?'':'none';
+    Object.assign(hand.style,{left:r.left+r.width/2-17+'px',top:r.bottom+6+'px'});
+    tip.querySelector('.skip').onclick=endTour;
+    tip.querySelector('.next').onclick=()=>{ if(last) return endTour(); step++; paintTour(); };
   }
 
   // 水母隐身：隐身 → 游到 Roby 背后 → 偷袭或 Boo → 游回来
@@ -347,20 +464,24 @@
 
   async function attack(sneaky){
     if(busy||!target) return;
-    busy=true; draw();
+    busy=true; fierce='windup'; draw(); G().sfx('roar');
+    const windup=pause(850);
     const t=target, npc=t==='mini'||t==='x'||t==='titan';
     try{
       const r=await sbFetch('rpc/ocean_attack',{method:'POST',body:{p_target:npc?t:'pet',p_victim:npc?null:t}});
+      await windup;
+      if(r&&r.ok) await pounce(t);
+      fierce=null;
       if(!r||!r.ok){ G().toast((r&&r.msg)||'That did not work. Please try again.','soft'); await G().refresh(); }
       else{
         G().set(r.state);
         chomp=r.blocked?'\u{1F6E1}\uFE0F Blocked by a shield!':r.defeated?'Titan defeated! +15 energy':sneaky===true?'Sneak hit! +5 energy':'Chomp! +5 energy';
         if(npc) broke=t;
-        G().play(r.blocked?'soft':r.defeated?'energy':'win');
+        setTimeout(()=>G().play(r.blocked?'soft':r.defeated?'energy':'win'),350);
         setTimeout(()=>{ chomp=''; broke=null; draw(); },2600);
       }
     }catch(e){ console.warn('attack failed',e); G().toast('Could not attack. Please try again.','soft'); }
-    busy=false; draw();
+    fierce=null; busy=false; draw();
   }
 
   async function open(){
@@ -368,10 +489,11 @@
     const box=document.createElement('div');
     box.className='oc'; box.id='ocean'; box.setAttribute('role','dialog'); box.setAttribute('aria-label','My Ocean');
     document.body.appendChild(box);
-    target=null; panel=null; chomp=''; broke=null; clearSneak();
+    target=null; panel=null; chomp=''; broke=null; fierce=null; clearSneak();
     draw();
     await G().refresh(true); draw();
+    const d=G().data(); if(el()&&d&&d.pet&&!seen()) startTour();
   }
-  function close(){ clearSneak(); const b=el(); if(b) b.remove(); }
+  function close(){ step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); clearSneak(); const b=el(); if(b) b.remove(); }
   window.Ocean={open,close,draw};
 })();

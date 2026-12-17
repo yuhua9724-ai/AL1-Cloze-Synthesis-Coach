@@ -100,6 +100,17 @@
       o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.4);
     });
   }
+  // 攻击音效：低吼和咬合，同样用浏览器合成
+  function sfx(kind){
+    if(!ac||muted())return;
+    const t=ac.currentTime;
+    const tone=(type,from,to,at,len,vol)=>{ const o=ac.createOscillator(), g=ac.createGain(); o.type=type; o.frequency.setValueAtTime(from,t+at); o.frequency.exponentialRampToValueAtTime(to,t+at+len); g.gain.setValueAtTime(.0001,t+at); g.gain.exponentialRampToValueAtTime(vol,t+at+.03); g.gain.exponentialRampToValueAtTime(.0001,t+at+len); o.connect(g); g.connect(ac.destination); o.start(t+at); o.stop(t+at+len+.02); return g; };
+    const noise=(at,len,vol,freq)=>{ const n=Math.floor(ac.sampleRate*len), buf=ac.createBuffer(1,n,ac.sampleRate), d=buf.getChannelData(0); for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n); const s=ac.createBufferSource(), f=ac.createBiquadFilter(), g=ac.createGain(); s.buffer=buf; f.type='lowpass'; f.frequency.value=freq; g.gain.value=vol; s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t+at); };
+    if(kind==='roar'){
+      const g=tone('sawtooth',190,75,0,.75,.22); tone('square',97,52,0,.75,.1); noise(0,.7,.18,700);
+      const lfo=ac.createOscillator(), amp=ac.createGain(); lfo.frequency.value=26; amp.gain.value=.11; lfo.connect(amp); amp.connect(g.gain); lfo.start(t); lfo.stop(t+.75);
+    }else{ noise(0,.22,.55,2600); tone('sine',150,45,0,.3,.45); tone('square',1250,820,.04,.12,.09); tone('square',930,610,.13,.14,.07); }
+  }
   function toggleMute(btn){
     const m=!muted();
     try{ localStorage.setItem('sea-mute',m?'1':'0'); }catch(e){}
@@ -294,7 +305,7 @@
   }
 
   // 给海洋页面用的工具
-  const kit={art,play,toast,levelOf,LEVELS,refresh,tile,ICON,data:()=>last,
+  const kit={sfx,muted,art,play,toast,levelOf,LEVELS,refresh,tile,ICON,data:()=>last,
     set(state){ const nick=last&&last.pet&&last.pet.nickname; state.ocean=true; if(state.pet)state.pet.nickname=nick||state.pet.nickname||''; last=state; render(); }};
   window.Game={firstTry, clozeTip, setTip, refresh, toggleMute, kit, reset(){ last=null;lastUser=null;closeChooser();if(window.Ocean)Ocean.close();render(); }};
 })();
