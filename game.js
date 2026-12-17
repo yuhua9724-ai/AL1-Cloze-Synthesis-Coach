@@ -262,11 +262,11 @@
     if(!after) return '';
     const got=after.energy-before.energy, wrong=r.total-r.correct;
     if(r.redo){
-      if(wrong>=8) return box('sad','<b>Not fixed yet.</b> Get 8 of 15 to clear it.','Try again');
+      if(r.correct*15<12*r.total) return box('sad','<b>Not fixed yet.</b> Get 12 of 15 to clear it.','Try again');
       return got>0 ? box('happy','<b>\u26A1 +'+got+' energy! Fixed!</b>') : '';
     }
     if(got>0) return box('happy','<b>\u26A1 +'+got+' energy!</b>', wrong&&r.firstTry?'Fix it for +5 more':'');
-    if(r.firstTry) return box('sad','<b>Oops! '+r.correct+' of '+r.total+'.</b> Get 8 in My Mistakes for +5!','Fix it and earn +5');
+    if(r.firstTry) return box('sad','<b>Oops! '+r.correct+' of '+r.total+'.</b> Get 12 in My Mistakes for +5!','Fix it and earn +5');
     return box('sad','<b>No energy this time.</b> Try a new passage!');
   }
 

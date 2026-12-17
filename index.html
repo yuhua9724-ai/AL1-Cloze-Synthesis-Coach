@@ -2989,9 +2989,11 @@ async function markDBAnswers(studentAnswer, type) {
       }
     });
     const wrongCount = keys.length - correct;
-    if (wrongCount >= 8) {
+    // 订正重做时不再另外生成错题卡：这篇的卡片本身决定过没过
+    const isRedo = !!redoingWrongMistakeId;
+    if (!isRedo && wrongCount >= 8) {
       saveWrongPassage(p);
-    } else if (wrongCount > 0) {
+    } else if (!isRedo && wrongCount > 0) {
       const bySentence = {};
       wrongBlanks.forEach(w => {
         const sentence = extractSentenceForBlank(p.passage, w.k);
@@ -3004,7 +3006,8 @@ async function markDBAnswers(studentAnswer, type) {
     const _petBefore = window.Game ? await Game.refresh() : null;
     const _firstTry = window.Game ? await Game.firstTry('cloze', [p.id]) : false;
     if (redoingWrongMistakeId) {
-      if (wrongCount < 8) {
+      // 重做要对 12/15 以上，才从 My Mistakes 清掉（游戏的 +5 也跟着这个）
+      if (correct * 15 >= 12 * keys.length) {
         try {
           await sbFetch(`mistakes?id=eq.${redoingWrongMistakeId}`, {method:'PATCH', prefer:'return=minimal', body:{status:'mastered'}});
         } catch(e) { console.warn('mark redo mastered failed', e); }
