@@ -2997,7 +2997,7 @@ async function markDBAnswers(studentAnswer, type) {
       const bySentence = {};
       wrongBlanks.forEach(w => {
         const sentence = extractSentenceForBlank(p.passage, w.k);
-        (bySentence[sentence] ||= []).push({ blank_num: w.k, correct_answer: w.correctDisplay, explanation: explanations[w.k] });
+        (bySentence[sentence] ||= []).push({ blank_num: w.k, correct_answer: toAnswerList(answers[w.k]), explanation: explanations[w.k] });
       });
       Object.entries(bySentence).forEach(([sentence, blanks]) => saveWrongClozeGroup(sentence, blanks, p.id));
     }
