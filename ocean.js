@@ -10,7 +10,7 @@
   const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Speed Charge','dash'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible','vanish'],manta:['Belly Flip','flip']};
   const FRAMES=[['d',-1],['a',-1],['b',-1],['c',1],['b',1],['a',1],['d',1]];
   const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53]];
-  let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], fierce=null;
+  let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], fierce=null, demo=null;
 
   const css=`
   .oc{position:fixed;inset:0;z-index:390;background:#f6f5fc;overflow-y:auto;color:#211747;font-family:'Outfit',sans-serif}
@@ -54,6 +54,7 @@
   .oc-pow{position:absolute;z-index:6;font-size:74px;line-height:1;transform:translate(-50%,-50%);animation:ocPow .6s ease-out forwards;pointer-events:none}
   @keyframes ocPow{0%{scale:.2}40%{scale:1.3}100%{scale:1.1;opacity:0}}
   .oc-tour{position:fixed;inset:0;z-index:395;font-family:'Outfit',sans-serif}
+  .oc-demoing>*{visibility:hidden}
   .oc-hole{position:absolute;border-radius:18px;border:3px solid #ffe45c;box-shadow:0 0 0 9999px rgba(16,10,48,.74),0 0 18px 4px #ffe45c;transition:all .35s ease;pointer-events:none}
   .oc-finger{position:absolute;font-size:34px;line-height:1;pointer-events:none;animation:ocTap .8s ease-in-out infinite alternate}
   @keyframes ocTap{to{transform:translateY(10px)}}
@@ -189,7 +190,7 @@
   const HANG={Tail:[62,100,-22,46],Feel:[178,48,38,22],Top:[129,52,-62,40],Bot:[135,148,14,40],Gill:[108,100,-30,70]};
 
   function robot(kind,d){
-    const done=(d.hit_today||[]).indexOf(kind)>=0, name=kind==='x'?'Roby X':'Roby Mini';
+    const done=(d.hit_today||[]).indexOf(kind)>=0||(demo&&demo.hit===kind), name=kind==='x'?'Roby X':'Roby Mini';
     const pic=done?broken(kind):NPC[kind];
     return `<button type="button" class="oc-pet${target===kind?' on':''}${done?' oc-broken':''}${broke===kind?' oc-hit':''}" data-pet="${kind}" style="left:${kind==='x'?65:3}%;top:${done?69:80}%">
       <span class="oc-art">${pic}</span><span class="oc-tag"><b class="oc-npc">NPC</b>${name}</span></button>`;
@@ -360,32 +361,51 @@
     ['.oc-me','Welcome to your Ocean!','This is your Sea Buddy. Let me show you how to play.'],
     ['.oc-p2','1. Win an attack card','Get 4 of 5 right in S&T and you win one card.'],
     ['[data-pet="mini"]','2. Pick a target','Tap a Roby. It is a robot, so attack as you like!'],
-    ['.oc-attack, .oc-cards','3. Attack!','With a card, press the red button. A hit gives you +5 energy.'],
+    ['[data-pet="mini"]','3. Attack!','Watch your buddy attack. This is practice, so no card is used.'],
     ['.oc-energy','4. Level up','Cloze and Fix Mistakes give energy. At Level 3 you can bite classmates, and they can bite you.'],
     ['.oc-me','5. Show off','Tap your buddy to use its special skill. Have fun!']];
   let step=-1;
   const seenKey=()=>'al1_ocean_tour_'+((G().data()||{}).me||'');
   function seen(){ try{ return !!localStorage.getItem(seenKey()); }catch(e){ return false; } }
-  function startTour(){ clearSneak(); target=null; panel=null; step=0; draw(); }
-  function endTour(){ step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); try{ localStorage.setItem(seenKey(),'1'); }catch(e){} const b=el(); if(b) b.scrollTop=0; }
+  const ATTACK=3;
+  function startTour(){ if(busy) return; clearSneak(); demo=null; target=null; panel=null; step=0; draw(); }
+  // 引导里的演习攻击：只播画面和声音，不扣卡、不写数据
+  async function practice(){
+    const box=el(); if(!box||busy||demo) return;
+    const run=demo={playing:true,hit:null}, alive=()=>demo===run&&el()===box&&step===ATTACK;
+    const t=((G().data().hit_today||[]).indexOf('mini')<0)?'mini':'x';
+    busy=true; box.scrollTop=0; fierce='windup'; draw(); G().sfx('roar');
+    await pause(900); if(!alive()) return;
+    await pounce(t); if(!alive()) return;
+    fierce=null; run.hit=t; broke=t; draw();
+    await pause(2200); if(!alive()) return;
+    run.playing=false; run.hit=null; run.done=true; broke=null; busy=false; draw();
+  }
+  function stopPractice(){ if(!demo) return; if(demo.playing){ busy=false; fierce=null; broke=null; } demo=null; }
+  function endTour(){ stopPractice(); step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); try{ localStorage.setItem(seenKey(),'1'); }catch(e){} const b=el(); if(b) b.scrollTop=0; }
   function paintTour(){
     const box=el(), d=G().data(); if(step<0||!box||!d) return;
-    const [sel,title,text]=TOUR[step], aim=box.querySelector(sel.split(', ')[0])||box.querySelector(sel.split(', ').pop()); if(!aim) return;
     let t=document.getElementById('oc-tour');
+    if(demo&&demo.playing){ if(t) t.classList.add('oc-demoing'); return; }
+    if(t) t.classList.remove('oc-demoing');
+    const played=step===ATTACK&&demo&&demo.done;
+    let [sel,title,text]=TOUR[step];
+    if(played){ sel='.oc-cards'; title='Bam! You hit Roby!'; text='A real attack uses 1 card and gives +5 energy. Pick a target, then press the red button.'; }
+    const aim=box.querySelector(sel.split(', ')[0])||box.querySelector(sel.split(', ').pop()); if(!aim) return;
     if(!t){ t=document.createElement('div'); t.id='oc-tour'; t.className='oc-tour'; t.setAttribute('role','dialog'); t.setAttribute('aria-label','How to play'); t.innerHTML='<div class="oc-hole"></div><div class="oc-finger" aria-hidden="true">\u{1F446}</div><div class="oc-guide"></div>'; document.body.appendChild(t); }
     aim.scrollIntoView({block:'center'});
     const r=aim.getBoundingClientRect(), hole=t.querySelector('.oc-hole'), tip=t.querySelector('.oc-guide'), hand=t.querySelector('.oc-finger');
     Object.assign(hole.style,{left:r.left-6+'px',top:r.top-6+'px',width:r.width+12+'px',height:r.height+12+'px'});
     const last=step===TOUR.length-1;
     tip.innerHTML=`<div class="who"><div class="face">${G().art(d.pet.species,d.pet.colour,d.pet.style)}</div><div><b>${title}</b><p>${esc(text)}</p></div></div>
-      <div class="act"><button type="button" class="skip">${last?'':'Skip'}</button><span class="dots">${TOUR.map((x,i)=>`<i class="${i===step?'on':''}"></i>`).join('')}</span><button type="button" class="next">${last?'Let\u2019s play!':'Next'}</button></div>`;
+      <div class="act"><button type="button" class="skip">${last?'':'Skip'}</button><span class="dots">${TOUR.map((x,i)=>`<i class="${i===step?'on':''}"></i>`).join('')}</span><button type="button" class="next">${last?'Let\u2019s play!':step===ATTACK&&!played?'\u25B6 Try it!':'Next'}</button></div>`;
     const below=innerHeight-r.bottom, h=tip.offsetHeight;
     const under=below>h+60;
     tip.style.top=(under?r.bottom+52:Math.max(8,r.top-h-20))+'px';
     hand.style.display=under?'':'none';
     Object.assign(hand.style,{left:r.left+r.width/2-17+'px',top:r.bottom+6+'px'});
     tip.querySelector('.skip').onclick=endTour;
-    tip.querySelector('.next').onclick=()=>{ if(last) return endTour(); step++; paintTour(); };
+    tip.querySelector('.next').onclick=()=>{ if(last) return endTour(); if(step===ATTACK&&!played) return practice(); stopPractice(); step++; paintTour(); };
   }
 
   // 水母隐身：隐身 → 游到 Roby 背后 → 偷袭或 Boo → 游回来
@@ -534,6 +554,6 @@
     await G().refresh(true); draw();
     const d=G().data(); if(el()&&d&&d.pet&&!seen()) startTour();
   }
-  function close(){ step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); clearSneak(); const b=el(); if(b) b.remove(); }
+  function close(){ stopPractice(); step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); clearSneak(); const b=el(); if(b) b.remove(); }
   window.Ocean={open,close,draw};
 })();
