@@ -1026,7 +1026,7 @@ async function logAttempts(rows){
   try{
     await sbFetch('attempts',{method:'POST',prefer:'return=minimal',
       body:rows.map(r=>Object.assign({user_id:currentUser.id},r))});
-    if(window.Game)Game.refresh();
+    if(window.Game)Game.refresh(rows.every(r=>r.question_type==='synthesis'));
   }catch(e){console.warn('logAttempts failed',e);}
 }
 const TODAY=new Date().toISOString().split('T')[0];

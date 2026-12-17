@@ -167,7 +167,8 @@
     el.querySelectorAll('[data-pick]').forEach(btn=>btn.onclick=()=>openChooser(btn.dataset.pick));
   }
 
-  async function refreshNow(){
+  // quiet：S&T 练习交卷时用。S&T 首次作答不给能量，之前攒下的分数不能在这时播报，不然做错也像得了分
+  async function refreshNow(quiet){
     if(!currentUser){last=null;lastUser=null;render();return null;}
     const user=currentUser.id;
     if(user!==lastUser){last=null;lastUser=user;render();}
@@ -178,9 +179,10 @@
       if(!currentUser||currentUser.id!==user||!d)return null;
       if(last){
         const gains=[];
-        if(d.energy>last.energy) gains.push('\u26A1 +'+(d.energy-last.energy)+' energy arrived!');
+        const tell=d.energy>last.energy && (!quiet || (!!last.hurt&&!d.hurt));
+        if(tell) gains.push('\u26A1 +'+(d.energy-last.energy)+' energy arrived!');
         if(d.cards>last.cards) gains.push('\u{1F988} +'+(d.cards-last.cards)+' attack card!');
-        if(gains.length) toast(gains.join('  '), d.energy>last.energy?'energy':'win');
+        if(gains.length) toast(gains.join('  '), tell?'energy':'win');
       }
       if(d.pet){
         try{
@@ -194,7 +196,7 @@
     }catch(e){ console.warn('game failed',e); return null; }
   }
   // 排队执行，避免同时刷新两次弹出两次提示
-  function refresh(){ chain=chain.then(refreshNow,refreshNow); return chain; }
+  function refresh(quiet){ const run=()=>refreshNow(quiet===true); chain=chain.then(run,run); return chain; }
 
   function openChooser(kind){
     const p=last&&last.pet;
@@ -281,7 +283,7 @@
   async function setTip(ids,correct){
     const total=ids.length;
     if(total!==5) return '';
-    await refresh();
+    await refresh(true);
     if(correct===total) return '';
     let first=false;
     try{ first=(await attemptsFor('synthesis',ids)).length===total; }catch(e){ console.warn('first try check failed',e); }
