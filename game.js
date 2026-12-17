@@ -109,6 +109,8 @@
     if(kind==='roar'){
       const g=tone('sawtooth',190,75,0,.75,.22); tone('square',97,52,0,.75,.1); noise(0,.7,.18,700);
       const lfo=ac.createOscillator(), amp=ac.createGain(); lfo.frequency.value=26; amp.gain.value=.11; lfo.connect(amp); amp.connect(g.gain); lfo.start(t); lfo.stop(t+.75);
+    }else if(kind==='boom'){
+      noise(0,.7,.8,1400); tone('sine',120,30,0,.7,.6); tone('sawtooth',260,40,0,.45,.2); tone('square',880,440,.08,.2,.08);
     }else if(kind==='zoom'){
       for(let i=0;i<6;i++){ tone('sine',320,980,i*.48,.18,.12); noise(i*.48,.3,.12,1800); }
     }else{ noise(0,.22,.55,2600); tone('sine',150,45,0,.3,.45); tone('square',1250,820,.04,.12,.09); tone('square',930,610,.13,.14,.07); }

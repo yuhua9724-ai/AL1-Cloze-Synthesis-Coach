@@ -50,7 +50,20 @@
   @keyframes ocRage{25%{transform:translateX(-4px) rotate(-4deg)}75%{transform:translateX(4px) rotate(4deg)}}
   .oc-grr{position:absolute;left:50%;top:-34px;z-index:5;transform:translateX(-50%) rotate(-6deg);white-space:nowrap;font:900 25px 'Outfit',sans-serif;font-style:normal;color:#fff;background:#e0245e;border:3px solid #ffe45c;border-radius:14px;padding:2px 12px;animation:seaPop .25s ease-out;pointer-events:none}
   .oc-mad{position:absolute;right:0;top:-6px;font-size:28px;font-style:normal;animation:ocRage .2s linear infinite;pointer-events:none}
-  .oc-me.oc-lunge{transition:transform .26s cubic-bezier(.6,0,1,.6)!important}
+  .oc-me.oc-lunge{transition:transform .22s cubic-bezier(.6,0,.9,.6)!important}
+  .oc-lunge .oc-tag,.oc-lunge .oc-halo{opacity:0}
+  .oc-charge{position:absolute;left:50%;top:45%;width:150px;height:150px;margin:-75px;border-radius:50%;border:5px solid #ffe45c;pointer-events:none;animation:ocCharge .45s ease-in infinite}
+  @keyframes ocCharge{from{transform:scale(1.5);opacity:0}to{transform:scale(.35);opacity:1}}
+  .oc-word{position:absolute;z-index:7;transform:translate(-50%,-50%);white-space:nowrap;font:900 30px 'Outfit',sans-serif;color:#ffe45c;-webkit-text-stroke:6px #a3163f;paint-order:stroke fill;animation:ocWord .65s ease-out forwards;pointer-events:none}
+  @keyframes ocWord{0%{scale:.3;rotate:-18deg}35%{scale:1.3;rotate:6deg}100%{scale:1;rotate:0deg;opacity:0;margin-top:-34px}}
+  .oc-bit{position:absolute;z-index:6;font-size:22px;font-style:normal;margin:-11px;pointer-events:none;animation:ocBit .75s cubic-bezier(.2,.7,.4,1) forwards}
+  @keyframes ocBit{to{transform:translate(var(--x),var(--y)) rotate(540deg);opacity:0}}
+  .oc-quake{animation:ocQuake .3s linear}
+  @keyframes ocQuake{20%{transform:translate(-9px,4px)}40%{transform:translate(8px,-5px)}60%{transform:translate(-6px,-3px)}80%{transform:translate(5px,3px)}}
+  .oc-flash{position:absolute;inset:0;z-index:5;background:#fff;pointer-events:none;animation:ocFlash .4s ease-out forwards}
+  @keyframes ocFlash{from{opacity:.85}to{opacity:0}}
+  .oc-combo{position:absolute;left:50%;top:30%;z-index:8;transform:translateX(-50%);white-space:nowrap;font:900 34px 'Outfit',sans-serif;color:#fff;background:linear-gradient(90deg,#e0245e,#f47920);border:4px solid #ffe45c;border-radius:18px;padding:6px 18px;animation:ocWin .5s cubic-bezier(.2,1.6,.4,1);pointer-events:none}
+  @keyframes ocWin{from{scale:.2;rotate:-14deg}}
   .oc-pow{position:absolute;z-index:6;font-size:74px;line-height:1;transform:translate(-50%,-50%);animation:ocPow .6s ease-out forwards;pointer-events:none}
   @keyframes ocPow{0%{scale:.2}40%{scale:1.3}100%{scale:1.1;opacity:0}}
   .oc-tour{position:fixed;inset:0;z-index:395;font-family:'Outfit',sans-serif}
@@ -149,7 +162,7 @@
   .oc-puff{position:absolute;left:4px;bottom:6px;width:18px;height:18px;border-radius:50%;background:#c7e86b;opacity:0;pointer-events:none;animation:ocPuff 1.4s ease-out}
   @keyframes ocPuff{15%{opacity:.95}100%{opacity:0;transform:translate(-56px,30px) scale(2.6)}}
   @keyframes ocSwim{50%{transform:translateY(-6px)}}
-  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark,.oc-eye-swing,.oc-eye-bob,.oc-pupil,.oc-bub,.oc-mad,.oc-angry .oc-art,.oc-eyes .look,.oc-hidden .oc-art>svg{animation:none!important}.oc-me{transition:none}}`;
+  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark,.oc-eye-swing,.oc-eye-bob,.oc-pupil,.oc-bub,.oc-mad,.oc-angry .oc-art,.oc-eyes .look,.oc-hidden .oc-art>svg,.oc-charge,.oc-quake,.oc-flash{animation:none!important}.oc-flash{display:none}.oc-me{transition:none}}`;
   document.head.insertAdjacentHTML('beforeend','<style>'+css+NPC.css+'</style>');
 
   const G=()=>window.Game.kit;
@@ -339,21 +352,44 @@
     }else{
       const svg=art.querySelector('svg'); if(svg) svg.insertAdjacentHTML('beforeend','<g class="oc-fierce">'+FACE[sp]+'</g>');
     }
-    art.insertAdjacentHTML('beforeend','<i class="oc-mad">\u{1F4A2}</i>'+(fierce==='windup'?'<i class="oc-grr">GRRR!</i>':''));
+    art.insertAdjacentHTML('beforeend','<i class="oc-mad">\u{1F4A2}</i>'+(fierce==='windup'?'<i class="oc-charge"></i><i class="oc-grr">GRRR!</i>':''));
   }
   const pause=ms=>new Promise(r=>setTimeout(r,ms));
-  async function pounce(t){
+  // 三连击：从三个方向扑咬，最后一下是大招。算一次攻击
+  async function pounce(t,blocked){
     const box=el(); if(!box) return;
     const sea=box.querySelector('.oc-sea'), pet=box.querySelector('.oc-me'), foe=box.querySelector('[data-pet="'+t+'"]');
     if(!pet||!foe) return;
     const s=sea.getBoundingClientRect(), f=foe.getBoundingClientRect(), x=f.left+f.width/2-s.left, y=f.top+f.height/2-s.top;
-    fierce='lunge'; const g=pet.querySelector('.oc-grr'); if(g) g.remove();
+    const cx=pet.offsetLeft+pet.offsetWidth/2, cy=pet.offsetTop+pet.offsetHeight/2;
+    fierce='lunge'; pet.querySelectorAll('.oc-grr,.oc-charge').forEach(n=>n.remove());
     pet.classList.add('oc-lunge');
-    pet.style.transform='translate('+Math.round(x-(pet.offsetLeft+pet.offsetWidth/2))+'px,'+Math.round(y-(pet.offsetTop+pet.offsetHeight/2))+'px)';
-    await pause(270);
-    G().sfx('bite');
-    sea.insertAdjacentHTML('beforeend','<div class="oc-pow" style="left:'+Math.round(x)+'px;top:'+Math.round(y)+'px">\u{1F4A5}</div>');
-    await pause(380);
+    const go=(px,py,r,k)=>{ px=Math.max(78,Math.min(sea.clientWidth-78,px)); py=Math.max(70,Math.min(sea.clientHeight-85,py)); pet.style.transform=`translate(${Math.round(px-cx)}px,${Math.round(py-cy)}px) rotate(${r}deg) scale(${k})`; };
+    const put=(cls,text,px,py)=>{ const n=document.createElement('div'); n.className=cls; n.textContent=text; n.style.left=Math.round(px)+'px'; n.style.top=Math.round(py)+'px'; sea.appendChild(n); setTimeout(()=>n.remove(),900); return n; };
+    const keepIn=v=>Math.max(75,Math.min(sea.clientWidth-75,v));
+    const hits=blocked?[[0,0,0,'CLANG!']]:[[-55,-15,28,'CHOMP!'],[55,-40,-32,'CRUNCH!'],[0,-10,0,'SMASH!!']];
+    for(let i=0;i<hits.length;i++){
+      if(!pet.isConnected) return;
+      const [ox,oy,rot,word]=hits[i], last=i===hits.length-1;
+      if(i){ go(keepIn(x-ox*1.8),y-150-(last?50:0),last?-360:-rot,last?1.25:1); await pause(last?430:250); }
+      go(x+ox,y+oy,rot,last?1.2:1);
+      await pause(225);
+      G().sfx(last&&!blocked?'boom':'bite');
+      sea.classList.remove('oc-quake'); void sea.offsetWidth; sea.classList.add('oc-quake');
+      foe.classList.remove('oc-hit'); void foe.offsetWidth; foe.classList.add('oc-hit');
+      put('oc-pow','\u{1F4A5}',x,y).style.fontSize=(last?150:80)+'px';
+      put('oc-word',word,Math.max(95,Math.min(sea.clientWidth-95,x+ox*.6)),y-95);
+      const bits=last?16:7;
+      for(let k=0;k<bits;k++){ const b=put('oc-bit',['\u2699\uFE0F','\u{1F529}','\u2728'][k%3],x,y), a=k/bits*Math.PI*2+i; b.style.setProperty('--x',Math.round(Math.cos(a)*(last?150:85))+'px'); b.style.setProperty('--y',Math.round(Math.sin(a)*(last?130:75))+'px'); }
+      if(last&&!blocked) put('oc-flash','',0,0).style.cssText='';
+      await pause(last?330:260);
+    }
+    if(!blocked){
+      go(cx,cy,360,1.1);
+      put('oc-combo','3-HIT COMBO!',sea.clientWidth/2,sea.clientHeight*.3).style.left='50%';
+      G().play('win');
+      await pause(850);
+    }
   }
 
   // ── 新手引导：第一次进海洋时一步步带着走；右上角 ? Guide 可以重看 ──
@@ -376,9 +412,10 @@
     const t=((G().data().hit_today||[]).indexOf('mini')<0)?'mini':'x';
     busy=true; box.scrollTop=0; fierce='windup'; draw(); G().sfx('roar');
     await pause(900); if(!alive()) return;
+    G().sfx('roar'); await pause(900); if(!alive()) return;
     await pounce(t); if(!alive()) return;
     fierce=null; run.hit=t; broke=t; draw();
-    await pause(2200); if(!alive()) return;
+    await pause(2600); if(!alive()) return;
     run.playing=false; run.hit=null; run.done=true; broke=null; busy=false; draw();
   }
   function stopPractice(){ if(!demo) return; if(demo.playing){ busy=false; fierce=null; broke=null; } demo=null; }
@@ -525,19 +562,19 @@
   async function attack(sneaky){
     if(busy||!target) return;
     busy=true; fierce='windup'; draw(); G().sfx('roar');
-    const windup=pause(850);
+    const windup=pause(1400);
     const t=target, npc=t==='mini'||t==='x'||t==='titan';
     try{
       const r=await sbFetch('rpc/ocean_attack',{method:'POST',body:{p_target:npc?t:'pet',p_victim:npc?null:t}});
       await windup;
-      if(r&&r.ok) await pounce(t);
+      if(r&&r.ok) await pounce(t,r.blocked);
       fierce=null;
       if(!r||!r.ok){ G().toast((r&&r.msg)||'That did not work. Please try again.','soft'); await G().refresh(); }
       else{
         G().set(r.state);
         chomp=r.blocked?'\u{1F6E1}\uFE0F Blocked by a shield!':r.defeated?'Titan defeated! +15 energy':sneaky===true?'Sneak hit! +5 energy':'Chomp! +5 energy';
         if(npc) broke=t;
-        setTimeout(()=>G().play(r.blocked?'soft':r.defeated?'energy':'win'),350);
+        if(r.blocked) G().play('soft'); else if(r.defeated) setTimeout(()=>G().play('energy'),600);
         setTimeout(()=>{ chomp=''; broke=null; draw(); },2600);
       }
     }catch(e){ console.warn('attack failed',e); G().toast('Could not attack. Please try again.','soft'); }
