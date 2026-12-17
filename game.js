@@ -18,11 +18,14 @@
   .sea-bar{height:18px;border-radius:9px;background:#dcd8f3;overflow:hidden}
   .sea-bar div{height:100%;border-radius:9px;background:linear-gradient(90deg,#5b41ec,#9b7bff)}
   .sea-next{font-size:13px;line-height:1.5}
-  .sea-earn-title{font-size:13px;font-weight:800;color:#5b41ec}
-  .sea-earn{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px;width:100%;text-align:left;border:2px solid #5b41ec;border-radius:14px;background:#f3f1ff;color:#211747;padding:8px 14px;font:400 14px 'Outfit',sans-serif;cursor:pointer}
-  .sea-earn b,.sea-earn small{display:block}
-  .sea-earn small{font-size:12px;margin-top:2px}
-  .sea-earn>span:last-child{font-size:26px;font-weight:800;color:#5b41ec}
+  .sea-earn-title{font-size:17px;font-weight:800;color:#4a1fc9;margin-top:4px}
+  .sea-tiles{display:flex;gap:8px;padding-bottom:4px}
+  .sea-tile{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 2px 10px;border:2px solid var(--edge);border-radius:18px;background:var(--bg);box-shadow:0 4px 0 var(--edge);font-family:'Outfit',sans-serif;color:#211747;cursor:pointer}
+  .sea-tile:active{transform:translateY(3px);box-shadow:0 1px 0 var(--edge)}
+  .sea-tile b{font-size:14px;font-weight:800;white-space:nowrap}
+  .sea-pill{font-size:14px;font-weight:800;background:#ffe9a3;border-radius:99px;padding:3px 8px;white-space:nowrap}
+  @media (max-width:360px){.sea-tiles{gap:5px}.sea-tile b{font-size:12px}.sea-pill{font-size:12px;padding:3px 5px}.sea-mood{width:64px!important}}
+  .sea-count{position:absolute;top:-6px;right:-4px;background:#5b41ec;color:#fff;font-size:12px;font-weight:800;border-radius:99px;padding:2px 8px}
   .sea-btns{display:flex;gap:8px}
   .sea-btn{flex:1;min-height:46px;border:0;border-radius:12px;color:#fff;font:800 15px 'Outfit',sans-serif;cursor:pointer;background:#f47920;box-shadow:0 3px 0 #b9570f}
   .sea-btn.sea-soon{background:#a9a6bd;box-shadow:none;cursor:default}
@@ -43,6 +46,20 @@
   .sea-style{flex:1;min-height:46px;border:3px solid #e8e5f0;border-radius:12px;background:#fff;font:600 13px 'Outfit',sans-serif;color:#211747;cursor:pointer}
   .sea-tip{background:#fff4e8;border:2px solid #f47920;border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px;line-height:1.5;color:#211747;display:flex;flex-direction:column;gap:10px}
   .sea-tip .sea-btn{flex:none}
+  .sea-tip{animation:seaBounce .5s ease-out}
+  @keyframes seaBounce{0%{opacity:0;transform:scale(.85)}70%{transform:scale(1.03)}}
+  .sea-say{display:flex;align-items:center;gap:10px;font-size:17px}
+  .sea-say>div{flex:1}
+  .sea-mood{position:relative;width:84px;height:66px;flex:none;display:flex;align-items:center;justify-content:center}
+  .sea-mood.sad{animation:seaSad 1.2s ease-in-out 2;transform:rotate(-8deg)}
+  .sea-mood.happy{animation:seaJump .7s ease-in-out 3}
+  .sea-mood i{position:absolute;top:-4px;right:0;font-style:normal;font-size:20px}
+  @keyframes seaSad{0%,100%{transform:rotate(-8deg)}30%{transform:rotate(6deg)}60%{transform:rotate(-14deg)}}
+  @keyframes seaJump{50%{transform:translateY(-12px) scale(1.08)}}
+  .sea-mute{align-self:flex-start;width:40px;height:40px;flex:none;border:0;border-radius:50%;background:#fff;font-size:18px;cursor:pointer}
+  .sea-breathe{animation:seaBreathe 1.6s ease-in-out infinite}
+  @keyframes seaBreathe{0%,100%{transform:scale(.97);box-shadow:0 3px 0 #b9570f,0 0 0 0 rgba(244,121,32,.6)}50%{transform:scale(1.02);box-shadow:0 3px 0 #b9570f,0 0 0 10px rgba(244,121,32,0)}}
+  @media (prefers-reduced-motion:reduce){.sea-tip,.sea-mood{animation:none!important}.sea-breathe{animation:none;box-shadow:0 0 0 5px rgba(244,121,32,.35)}}
   .sea-label{font-size:13px;font-weight:800}
   .sea-nick{min-height:48px;border:3px solid #e8e5f0;border-radius:12px;padding:0 14px;font:700 16px 'Outfit',sans-serif;color:#211747;background:#fff}
   .sea-err{color:#be123c;font-size:13px;text-align:center}
@@ -61,7 +78,46 @@
     return h.replace(/width="\d+" height="\d+"/,'width="100%" height="100%"');
   }
 
+  // 音效用浏览器直接合成，不需要音频文件。浏览器规定要先有点击，才能出声
+  let ac=null, lastSound=0;
+  const muted=()=>{ try{ return localStorage.getItem('sea-mute')==='1'; }catch(e){ return false; } };
+  function unlock(){
+    try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended')ac.resume(); }catch(e){}
+  }
+  document.addEventListener('pointerdown',unlock,true);
+  document.addEventListener('keydown',unlock,true);
+  function play(kind){
+    if(!ac||muted()||Date.now()-lastSound<1200)return;
+    lastSound=Date.now();
+    const notes=kind==='win'?[523,659,784,1047]:[440,370];
+    const step=kind==='win'?.09:.18;
+    notes.forEach((f,i)=>{
+      const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*step;
+      o.type='sine';o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,t);
+      g.gain.exponentialRampToValueAtTime(.18,t+.02);
+      g.gain.exponentialRampToValueAtTime(.0001,t+.35);
+      o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.4);
+    });
+  }
+  function toggleMute(btn){
+    const m=!muted();
+    try{ localStorage.setItem('sea-mute',m?'1':'0'); }catch(e){}
+    document.querySelectorAll('.sea-mute').forEach(b=>{b.textContent=m?'\u{1F507}':'\u{1F50A}';b.setAttribute('aria-label',m?'Turn sound on':'Turn sound off');});
+  }
+
+  const svg='<svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true">';
+  const ICON={
+    cloze:svg+'<path d="M4 11 C12 8 19 9 24 14 C29 9 36 8 44 11 V38 C36 35 29 36 24 41 C19 36 12 35 4 38 Z" fill="#fff" stroke="#5b41ec" stroke-width="3" stroke-linejoin="round"/><path d="M24 14 V41 M9 18 h10 M9 24 h10 M9 30 h10 M29 18 h10 M29 24 h10" stroke="#8f7cf5" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>',
+    st:svg+'<rect x="7" y="9" width="23" height="32" rx="5" transform="rotate(-12 18 25)" fill="#8f7cf5"/><rect x="17" y="7" width="23" height="33" rx="5" transform="rotate(8 28 23)" fill="#5b41ec"/><path d="M31 13 L23 26 h6 L27 35 L36 21 h-6 Z" fill="#ffd23f"/></svg>',
+    fix:svg+'<rect x="8" y="5" width="28" height="36" rx="6" fill="#fff" stroke="#0f8a6a" stroke-width="3"/><path d="M15 15 h14 M15 23 h10" stroke="#0f8a6a" stroke-width="3" stroke-linecap="round"/><circle cx="33" cy="34" r="11" fill="#1faa7f"/><path d="M28 34 l4 4 l7 -8" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+  function tile(go,bg,edge,icon,name,pill,label,extra){
+    return `<button type="button" class="sea-tile" data-go="${go}" aria-label="${label}" style="--bg:${bg};--edge:${edge}">${icon}<b>${name}</b><span class="sea-pill">${pill}</span>${extra||''}</button>`;
+  }
+
   function toast(text){
+      play('win');
       const t=document.createElement('div');
       t.className='sea-toast';t.setAttribute('role','status');t.textContent=text;
       document.body.appendChild(t);setTimeout(()=>t.remove(),2800);
@@ -87,10 +143,12 @@
       <div class="sea-body">
         <div class="sea-row"><span>⚡ Energy</span><span style="color:#5b41ec">${next?e+' / '+next+' to Level '+(lv+1):e+' (top level)'}</span></div>
         <div class="sea-bar" role="progressbar" aria-label="Energy" aria-valuenow="${e}" aria-valuemin="${prev}" aria-valuemax="${next||e}"><div style="width:${pct}%"></div></div>
-        <div class="sea-earn-title">Earn energy now</div>
-        <button type="button" class="sea-earn" data-go="cloze"><span><b>\u{1F4DD} Do a Cloze passage</b><small>New passage: 10 of 15 = +10, 8 of 15 = +5</small></span><span>\u203A</span></button>
-        <button type="button" class="sea-earn" data-go="synthesis"><span><b>\u{1F504} Do a Synthesis set</b><small>4 of 5 = +1 attack card (you have ${last.cards})</small></span><span>\u203A</span></button>
-        <button type="button" class="sea-earn" data-go="mistakes"><span><b>\u{1F6E0}\uFE0F Fix My Mistakes</b><small>Fix them all for one passage or set = +5</small></span><span>\u203A</span></button>
+        <div class="sea-earn-title">Earn Rewards</div>
+        <div class="sea-tiles">
+          ${tile('cloze','#f1edff','#cfc4fb',ICON.cloze,'Cloze','\u26A1+5\u201310','Cloze: earn 5 to 10 energy')}
+          ${tile('synthesis','#e6f2ff','#bcdcfb',ICON.st,'S&amp;T','\u{1F0CF} +1 Card','Synthesis: earn 1 attack card, you have '+last.cards,last.cards?`<span class="sea-count">\u00D7${last.cards}</span>`:'')}
+          ${tile('mistakes','#e3f7ef','#b4e6d3',ICON.fix,'Fix Mistakes','\u26A1+5','Fix mistakes: earn 5 energy')}
+        </div>
         <div class="sea-btns">
           ${pet?'<button type="button" class="sea-btn" id="sea-open">My Sea Buddy</button>':''}
         </div>
@@ -190,8 +248,12 @@
     try{ return (await attemptsFor(type,ids)).length===0; }catch(e){ console.warn('first try check failed',e); return false; }
   }
 
-  function box(text,button){
-    return '<div class="sea-tip"><div>'+text+'</div>'+(button?'<button type="button" class="sea-btn" onclick="showTab(\'mistakes\')">'+button+' \u2192</button>':'')+'</div>';
+  function box(mood,text,button){
+    play(mood==='happy'?'win':'soft');
+    const p=last&&last.pet, m=muted();
+    const buddy=p?`<div class="sea-mood ${mood}" aria-hidden="true">${art(p.species,p.colour,p.style)}<i>${mood==='happy'?'\u2728':'\u{1F4A7}'}</i></div>`:'';
+    return `<div class="sea-tip"><div class="sea-say">${buddy}<div>${text}</div><button type="button" class="sea-mute" aria-label="${m?'Turn sound on':'Turn sound off'}" onclick="Game.toggleMute()">${m?'\u{1F507}':'\u{1F50A}'}</button></div>`
+      +(button?`<button type="button" class="sea-btn sea-breathe" onclick="showTab('mistakes')">${button} \u2192</button>`:'')+'</div>';
   }
 
   async function clozeTip(before,r){
@@ -200,22 +262,26 @@
     if(!after) return '';
     const got=after.energy-before.energy, wrong=r.total-r.correct;
     if(r.redo){
-      if(wrong>=8) return box('<b>Oops! Not fixed yet.</b> Get 8 of 15 to clear this passage. Read the explanations, then try again.','Back to My Mistakes');
-      return got>0 ? box('<b>\u26A1 +'+got+' energy for fixing your mistakes!</b>') : '';
+      if(wrong>=8) return box('sad','<b>Not fixed yet.</b> Get 8 of 15 to clear it.','Try again');
+      return got>0 ? box('happy','<b>\u26A1 +'+got+' energy! Fixed!</b>') : '';
     }
-    if(got>0) return box('<b>\u26A1 +'+got+' energy for your Sea Buddy!</b>'+(wrong&&r.firstTry?' Fix your mistakes to get <b>+5 more</b>.':''), wrong&&r.firstTry?'Fix my mistakes':'');
-    if(r.firstTry) return box('<b>Oops! '+r.correct+' of '+r.total+', no energy yet.</b> You can still get <b>+5</b>: redo this passage in My Mistakes and get 8 of 15.','Fix it and earn +5');
-    return box('<b>Oops! No energy this time.</b> You have done this passage before. Try a new one.');
+    if(got>0) return box('happy','<b>\u26A1 +'+got+' energy!</b>', wrong&&r.firstTry?'Fix it for +5 more':'');
+    if(r.firstTry) return box('sad','<b>Oops! '+r.correct+' of '+r.total+'.</b> Get 8 in My Mistakes for +5!','Fix it and earn +5');
+    return box('sad','<b>No energy this time.</b> Try a new passage!');
   }
 
   async function setTip(ids,correct){
     const total=ids.length;
-    if(total!==5 || correct===total) return '';
+    if(total!==5) return '';
+    await refresh();
+    if(correct===total) return '';
     let first=false;
     try{ first=(await attemptsFor('synthesis',ids)).length===total; }catch(e){ console.warn('first try check failed',e); }
     if(!first) return '';
-    return box((correct>=4?'<b>You got an attack card!</b> ':'<b>Oops! No attack card this time</b> (you need 4 of 5). ')+'Fix your mistakes to get <b>+5 energy</b>.','Fix it and earn +5');
+    return correct>=4
+      ? box('happy','<b>\u{1F0CF} You got an attack card!</b>','Fix it and earn +5')
+      : box('sad','<b>Oops! '+correct+' of 5.</b> You need 4 for a card.','Fix it and earn +5');
   }
 
-  window.Game={firstTry, clozeTip, setTip, refresh, reset(){ last=null;lastUser=null;closeChooser();render(); }};
+  window.Game={firstTry, clozeTip, setTip, refresh, toggleMute, reset(){ last=null;lastUser=null;closeChooser();render(); }};
 })();
