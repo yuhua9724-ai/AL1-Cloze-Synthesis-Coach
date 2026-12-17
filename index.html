@@ -947,7 +947,7 @@ async function enterApp(){
   await loadDailyProgress();
   loadInviteBanner();
   loadStreakWidget();
-  if(window.Game)Game.refresh();
+  if(window.Game)Game.refresh(true);
   renderMiniLeaderboard();
   checkUnreadReportReplies();
 }
@@ -2339,7 +2339,7 @@ function showTab(tab){
   document.getElementById('panel-account').style.display=tab==='account'?'block':'none';
   document.getElementById('panel-admin').style.display=tab==='admin'?'block':'none';
   if(tab==='admin'){loadStudentList().then(loadReports);}
-  if(tab==='practice'&&window.Game)Game.refresh();
+  if(tab==='practice'&&window.Game)Game.refresh(true);
   if(tab==='progress')loadProgressPage();
   if(tab==='mistakes')loadWrongBank();
   if(tab==='review')loadTodayReview();
@@ -3033,7 +3033,7 @@ async function markDBAnswers(studentAnswer, type) {
     }
     const _wasRedo = !!redoingWrongMistakeId;
     // 游戏：交卷前先记下能量，以及这篇是不是第一次做
-    const _petBefore = window.Game ? await Game.refresh() : null;
+    const _petBefore = window.Game ? await Game.refresh(true) : null;
     const _firstTry = window.Game ? await Game.firstTry('cloze', [p.id]) : false;
     if (redoingWrongMistakeId) {
       // 重做要对 12/15 以上，才从 My Mistakes 清掉（游戏的 +5 也跟着这个）

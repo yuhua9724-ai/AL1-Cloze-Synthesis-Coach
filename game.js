@@ -294,7 +294,7 @@
   }
 
   // 给海洋页面用的工具
-  const kit={art,play,toast,levelOf,LEVELS,refresh,data:()=>last,
+  const kit={art,play,toast,levelOf,LEVELS,refresh,tile,ICON,data:()=>last,
     set(state){ const nick=last&&last.pet&&last.pet.nickname; state.ocean=true; if(state.pet)state.pet.nickname=nick||state.pet.nickname||''; last=state; render(); }};
   window.Game={firstTry, clozeTip, setTip, refresh, toggleMute, kit, reset(){ last=null;lastUser=null;closeChooser();if(window.Ocean)Ocean.close();render(); }};
 })();

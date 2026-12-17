@@ -49,6 +49,27 @@
   .oc-hurt{border-color:#e0245e;background:#fff0f4}
   .oc-info{text-align:center;font-size:14px;margin:8px 12px 0}
   .oc-btns{display:flex;gap:8px;padding:10px 12px 18px}
+  .oc .oc-attack{background:#e0245e;box-shadow:0 3px 0 #a3163f}
+  .oc .oc-attack:disabled{background:#c9c6d8;box-shadow:none;opacity:1;cursor:default}
+  .oc-warn{margin:10px 12px 0;background:#fff6ec;border:2px solid #f47920;border-radius:14px;padding:10px}
+  .oc-warn b{display:block;font-size:18px;color:#c2410c}
+  .oc-station{margin:12px 12px 20px;border-radius:22px;background:linear-gradient(180deg,#211747,#3a2a80);padding:0 10px 10px;overflow:hidden}
+  .oc-sign{margin:0 -10px;padding:10px;text-align:center;font-size:17px;font-weight:800;letter-spacing:1px;color:#ffe45c;background:repeating-linear-gradient(90deg,#e0245e 0 26px,#c2184d 26px 52px);text-shadow:0 2px 0 #7a0c30}
+  .oc-pumps{display:flex;gap:10px;padding-top:30px;align-items:flex-end}
+  .oc-pump{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 4px 12px;border:0;border-radius:18px 18px 6px 6px;background:var(--c);box-shadow:inset 0 -8px 0 rgba(0,0,0,.18);color:#fff;font-family:'Outfit',sans-serif;cursor:pointer}
+  .oc-pump:active{transform:translateY(3px)}
+  .oc-p1{--c:#6d52f0}.oc-p2{--c:#2f86e8}.oc-p3{--c:#18a077}
+  .oc-screen{width:88%;background:#0f1630;color:#7dffcf;border:2px solid #fff;border-radius:8px;font-size:14px;font-weight:800;padding:4px 0;white-space:nowrap}
+  .oc-ico{width:54px;height:54px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center}
+  .oc-ico svg{width:38px;height:38px}
+  .oc-pump b{font-size:13px;font-weight:800;line-height:1.2;min-height:32px;display:flex;align-items:center;text-align:center}
+  .oc-hose{position:absolute;right:-7px;top:36px;width:10px;height:44px;border:4px solid #ffd23f;border-left:0;border-radius:0 12px 12px 0}
+  .oc-ground{height:10px;margin:0 -4px;background:#8f86b8;border-radius:4px}
+  .oc-need{animation:ocNeed 1.4s ease-in-out infinite}
+  @keyframes ocNeed{0%,100%{box-shadow:inset 0 -8px 0 rgba(0,0,0,.18),0 0 0 2px #ffe45c}50%{box-shadow:inset 0 -8px 0 rgba(0,0,0,.18),0 0 0 6px #ffe45c,0 0 22px 8px #ffd23f}}
+  .oc-flag{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:8px;background:#ffe45c;color:#6b4a00;font-size:11px;font-weight:800;border-radius:99px;padding:3px 8px;white-space:nowrap}
+  @media (max-width:340px){.oc-pumps{gap:7px}.oc-pump b{font-size:11px}.oc-screen{font-size:12px}}
+  @media (prefers-reduced-motion:reduce){.oc-need{animation:none}}
   .oc-list{display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.4}
   .oc-list div{background:#fff;border-radius:12px;padding:9px 12px}
   .oc-dash{animation:ocDash 1.2s ease-in-out!important}
@@ -134,6 +155,20 @@
     return `\u2699\uFE0F ${who} hit ${n}`+(l.first?' \u00B7 \u2B50 First Strike':'')+(l.final?' \u00B7 \u{1F3C6} Final Strike':'');
   }
 
+  // 能量加油站：三台加油机，缺攻击卡时 S&T 那台闪起来
+  function station(noCards){
+    const I=G().ICON;
+    const pump=(go,cls,icon,name,reward,label,flag)=>`<button type="button" class="oc-pump ${cls}" data-go="${go}" aria-label="${label}">
+      ${flag?'<span class="oc-flag">Get a card here!</span>':''}
+      <span class="oc-hose" aria-hidden="true"></span><span class="oc-screen">${reward}</span><span class="oc-ico">${icon}</span><b>${name}</b></button>`;
+    return `<div class="oc-station"><div class="oc-sign">\u26A1 POWER-UP STATION</div>
+      <div class="oc-pumps">
+        ${pump('cloze','oc-p1',I.cloze,'Cloze','\u26A1+5\u201310','Cloze pump: earn 5 to 10 energy')}
+        ${pump('synthesis','oc-p2'+(noCards?' oc-need':''),I.st,'S&amp;T','\u{1F0CF}+1','Synthesis pump: win 1 attack card',noCards)}
+        ${pump('mistakes','oc-p3',I.fix,'Fix Mistakes','\u26A1+5','Fix mistakes pump: earn 5 energy')}
+      </div><div class="oc-ground" aria-hidden="true"></div></div>`;
+  }
+
   function draw(){
     const box=el(), d=G().data(); if(!box||!d||!d.pet) return;
     const top=box.scrollTop, mine=me(d), level=lv(d.energy), L=G().LEVELS, next=L[level], prev=L[level-1];
@@ -141,7 +176,7 @@
     const small=art=>`<div class="a">${art}</div>`;
     let lower='';
     if(panel==='log') lower=`<div class="oc-box oc-list"><b>\u{1F4DC} Battle Log</b>${(d.log||[]).length?d.log.map(l=>`<div>${logText(l)}</div>`).join(''):'<div>No battles yet.</div>'}<button type="button" class="sea-btn" data-act="log">Close</button></div>`;
-    else if(panel==='earn') lower=`<div class="oc-box oc-list"><b>Earn Energy</b><button type="button" class="sea-btn" data-go="cloze">Cloze \u00B7 \u26A1+5\u201310</button><button type="button" class="sea-btn" data-go="synthesis">S&amp;T \u00B7 \u{1F0CF} +1 card</button><button type="button" class="sea-btn" data-go="mistakes">Fix Mistakes \u00B7 \u26A1+5</button></div>`;
+    const noCards=d.cards<1;
     box.innerHTML=`<div class="oc-in">
       <div class="oc-head"><button type="button" data-act="close">\u2039 Practice</button><b>My Ocean</b><span class="oc-cards">Attack cards: ${d.cards}</span></div>
       <div class="oc-sea">
@@ -161,12 +196,13 @@
           <div style="font-size:13px;margin-top:4px">${next?`<b>${next-d.energy} more</b> to Level ${level+1}`:'Top level!'}</div></div>
         ${next?`<div class="oc-lv oc-next">${small(G().art(mine.species,mine.colour,mine.style))}Lv ${level+1} next</div>`:''}
       </div></div>
-      <div class="oc-info">${c.info}</div>
-      <div class="oc-btns"><button type="button" class="sea-btn" data-act="earn">\u26A1 Earn Energy</button><button type="button" class="sea-btn" data-act="attack" style="background:#e0245e;box-shadow:0 3px 0 #a3163f"${c.off||busy?' disabled':''}>${c.btn}</button></div>
+      <div class="oc-info${noCards?' oc-warn':''}" role="status">${noCards?'<b>\u{1F0CF} No attack cards!</b> Power up at the S&amp;T pump to win one.':c.info}</div>
+      ${noCards?'':`<div class="oc-btns"><button type="button" class="sea-btn oc-attack" data-act="attack"${c.off||busy?' disabled':''}>${c.btn}</button></div>`}
+      ${station(noCards)}
       ${lower}</div>`;
     box.scrollTop=top;
     box.querySelectorAll('[data-pet]').forEach(b=>b.onclick=()=>{ const id=b.dataset.pet; if(id===d.me){ useSkill(); return; } target=id; draw(); });
-    box.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ const to=b.dataset.go; close(); if(to==='mistakes') showTab('mistakes'); else selectTopicById(to); });
+    box.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ const to=b.dataset.go; panel=null; close(); if(to==='mistakes') showTab('mistakes'); else selectTopicById(to); });
     box.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
       const a=b.dataset.act;
       if(a==='close') return close();
@@ -221,7 +257,7 @@
     document.body.appendChild(box);
     target=null; panel=null; chomp=''; broke=null;
     draw();
-    await G().refresh(); draw();
+    await G().refresh(true); draw();
   }
   function close(){ const b=el(); if(b) b.remove(); }
   window.Ocean={open,close,draw};
