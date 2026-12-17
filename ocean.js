@@ -10,7 +10,7 @@
   const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Speed Charge','dash'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible','vanish'],manta:['Belly Flip','flip']};
   const FRAMES=[['d',-1],['a',-1],['b',-1],['c',1],['b',1],['a',1],['d',1]];
   const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53]];
-  let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], fierce=null, demo=null;
+  let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], fierce=null, demo=null, talk=null, talkTimer=0;
 
   const css=`
   .oc{position:fixed;inset:0;z-index:390;background:#f6f5fc;overflow-y:auto;color:#211747;font-family:'Outfit',sans-serif}
@@ -52,6 +52,12 @@
   .oc-mad{position:absolute;right:0;top:-6px;font-size:28px;font-style:normal;animation:ocRage .2s linear infinite;pointer-events:none}
   .oc-me.oc-lunge{transition:transform .22s cubic-bezier(.6,0,.9,.6)!important}
   .oc-lunge .oc-tag,.oc-lunge .oc-halo{opacity:0}
+  .oc-talking .oc-art{animation:ocTalk .5s ease-in-out 5}
+  .oc-talking .oc-art>svg{filter:drop-shadow(0 0 7px #7ff6ff)}
+  @keyframes ocTalk{25%{transform:translateY(-14px) rotate(-10deg) scale(1.15)}50%{transform:translateY(0) rotate(0) scale(1)}75%{transform:translateY(-9px) rotate(10deg) scale(1.12)}}
+  .oc-speech{position:absolute;z-index:6;width:168px;box-sizing:border-box;text-align:center;background:#1f2b47;color:#7ff6ff;border:3px solid #7ff6ff;border-radius:14px;padding:7px 10px;font:800 13px/1.35 'Outfit',sans-serif;animation:ocWin .35s cubic-bezier(.2,1.6,.4,1);pointer-events:none}
+  .oc-speech:after{content:'';position:absolute;left:var(--tail,50%);bottom:-9px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#7ff6ff}
+  .oc-speech.under:after{bottom:auto;top:-9px;border:7px solid transparent;border-top:0;border-bottom-color:#7ff6ff}
   .oc-charge{position:absolute;left:50%;top:45%;width:150px;height:150px;margin:-75px;border-radius:50%;border:5px solid #ffe45c;pointer-events:none;animation:ocCharge .45s ease-in infinite}
   @keyframes ocCharge{from{transform:scale(1.5);opacity:0}to{transform:scale(.35);opacity:1}}
   .oc-word{position:absolute;z-index:7;transform:translate(-50%,-50%);white-space:nowrap;font:900 30px 'Outfit',sans-serif;color:#ffe45c;-webkit-text-stroke:6px #a3163f;paint-order:stroke fill;animation:ocWord .65s ease-out forwards;pointer-events:none}
@@ -162,7 +168,7 @@
   .oc-puff{position:absolute;left:4px;bottom:6px;width:18px;height:18px;border-radius:50%;background:#c7e86b;opacity:0;pointer-events:none;animation:ocPuff 1.4s ease-out}
   @keyframes ocPuff{15%{opacity:.95}100%{opacity:0;transform:translate(-56px,30px) scale(2.6)}}
   @keyframes ocSwim{50%{transform:translateY(-6px)}}
-  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark,.oc-eye-swing,.oc-eye-bob,.oc-pupil,.oc-bub,.oc-mad,.oc-angry .oc-art,.oc-eyes .look,.oc-hidden .oc-art>svg,.oc-charge,.oc-quake,.oc-flash{animation:none!important}.oc-flash{display:none}.oc-me{transition:none}}`;
+  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark,.oc-eye-swing,.oc-eye-bob,.oc-pupil,.oc-bub,.oc-mad,.oc-angry .oc-art,.oc-eyes .look,.oc-hidden .oc-art>svg,.oc-charge,.oc-quake,.oc-flash,.oc-talking .oc-art,.oc-speech{animation:none!important}.oc-flash{display:none}.oc-me{transition:none}}`;
   document.head.insertAdjacentHTML('beforeend','<style>'+css+NPC.css+'</style>');
 
   const G=()=>window.Game.kit;
@@ -310,7 +316,7 @@
       ${station(noCards)}
       ${lower}</div>`;
     box.scrollTop=top;
-    box.querySelectorAll('[data-pet]').forEach(b=>b.onclick=()=>{ const id=b.dataset.pet; if(id===d.me){ useSkill(); return; } target=id; draw(); });
+    box.querySelectorAll('[data-pet]').forEach(b=>b.onclick=()=>{ const id=b.dataset.pet; if(id===d.me){ useSkill(); return; } target=id; if(LINES[id]&&!busy&&!sneak) speak(id); else hush(); draw(); });
     box.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ const to=b.dataset.go; panel=null; close(); if(to==='mistakes') showTab('mistakes'); else selectTopicById(to); });
     box.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
       const a=b.dataset.act;
@@ -325,7 +331,42 @@
     if(mine.species==='manta') drag(box.querySelector('.oc-me img'),mine.colour);
     paintSneak();
     paintFierce();
+    paintTalk();
     paintTour();
+  }
+
+  // ── 点 NPC 会说话：气泡 + 跳动 + 机器人嗓音（用浏览器自带的朗读） ──
+  const LINES={
+    mini:['Beep boop! You can\u2019t catch me!','I am small, but I am fast!','Hee hee! Where is your attack card?'],
+    x:['Roby X online. Try me!','My armour is very strong!','Scanning\u2026 one brave buddy found.'],
+    titan:['I am Titan! Bring your whole class!','You are too small to beat me alone!','Six hits? Ha! Good luck!'],
+    broken:['Ouch\u2026 my eye! My eye!','System error! Come back tomorrow.','Somebody help me find my tail!']};
+  const VOICE={mini:[1.7,1.15],x:[.7,1],titan:[.1,.85]};   // [音调, 语速]
+  function hush(){ clearTimeout(talkTimer); talk=null; try{ speechSynthesis.cancel(); }catch(e){} }
+  function speak(id){
+    const d=G().data(); if(!d) return;
+    const down=id==='titan'?d.titan.hits>=6:(d.hit_today||[]).indexOf(id)>=0;
+    const list=LINES[down?'broken':id], line=list[Math.floor(Math.random()*list.length)];
+    hush(); talk={id,line};
+    talkTimer=setTimeout(()=>{ talk=null; const b=el(); if(!b) return; b.querySelectorAll('.oc-speech').forEach(n=>n.remove()); b.querySelectorAll('.oc-talking').forEach(n=>n.classList.remove('oc-talking')); },3200);
+    if(G().muted()) return;
+    G().sfx('beep');
+    try{
+      const u=new SpeechSynthesisUtterance(line.replace(/\u2026/g,'.'));
+      u.lang='en-GB'; u.pitch=VOICE[id][0]; u.rate=VOICE[id][1];
+      setTimeout(()=>{ if(talk&&talk.line===line) speechSynthesis.speak(u); },280);
+    }catch(e){}
+  }
+  function paintTalk(){
+    const box=el(); if(!box||!talk) return;
+    const sea=box.querySelector('.oc-sea'), npc=box.querySelector('[data-pet="'+talk.id+'"]'); if(!npc) return;
+    npc.classList.add('oc-talking');
+    const s=sea.getBoundingClientRect(), r=npc.getBoundingClientRect(), mid=r.left+r.width/2-s.left;
+    const b=document.createElement('div'); b.className='oc-speech'; b.setAttribute('role','status'); b.textContent=talk.line; sea.appendChild(b);
+    const left=Math.max(6,Math.min(sea.clientWidth-174,mid-84)), under=r.top-s.top<b.offsetHeight+20;
+    if(under) b.classList.add('under');
+    b.style.left=left+'px'; b.style.top=(under?r.bottom-s.top+36:r.top-s.top-b.offsetHeight-6)+'px';
+    b.style.setProperty('--tail',Math.max(16,Math.min(152,mid-left))+'px');
   }
 
   // ── 攻击状态：每种宠物单独画一张凶脸（皱眉、瞪眼、龇牙），蓄力后猛扑过去 ──
@@ -561,7 +602,7 @@
 
   async function attack(sneaky){
     if(busy||!target) return;
-    busy=true; fierce='windup'; draw(); G().sfx('roar');
+    hush(); busy=true; fierce='windup'; draw(); G().sfx('roar');
     const windup=pause(1400);
     const t=target, npc=t==='mini'||t==='x'||t==='titan';
     try{
@@ -591,6 +632,6 @@
     await G().refresh(true); draw();
     const d=G().data(); if(el()&&d&&d.pet&&!seen()) startTour();
   }
-  function close(){ stopPractice(); step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); clearSneak(); const b=el(); if(b) b.remove(); }
+  function close(){ hush(); stopPractice(); step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); clearSneak(); const b=el(); if(b) b.remove(); }
   window.Ocean={open,close,draw};
 })();
