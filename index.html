@@ -491,7 +491,7 @@ mark.hint-mark{background:#fde68a;color:var(--text);padding:1px 4px;border-radiu
     <div id="signup-form-inner">
       <div class="signup-title">
         <h3>Create Trial Account</h3>
-        <p>3-day free access · A referral code is required</p>
+        <p>7-day free access · A referral code is required</p>
       </div>
       <div class="login-field">
         <label>Phone / Username</label>
@@ -1007,12 +1007,13 @@ let todayProgress={cloze_done:0,synthesis_done:0,weak_cloze:'',weak_synthesis:''
 // 每天两个数字，用途不同：
 //   任务量 DAILY_GOAL = 2  → 做到就算今天完成（打卡、徽章、今日任务、进度页）
 //   上限  DAILY_CAP  = 10 → 防滥用的天花板，到了模块卡片变灰
-// 试用生两者都是 2（试用题库共 6 篇分 3 天，没有多练的余地）
+// 试用生两者都是 1（试用题库 7 篇分 7 天，没有多练的余地）
 const DAILY_GOAL=2;
+const TRIAL_DAILY_GOAL=1;
 const STUDENT_DAILY_CAP=6;
-const TRIAL_DAILY_CAP=2;
+const TRIAL_DAILY_CAP=1;
 function isTrialUser(){ return currentUser?.role==='tester'||currentUser?.role==='test'; }
-function getDailyGoals(){ return{cloze:DAILY_GOAL, synthesis:DAILY_GOAL*ST_PER_SESSION}; }
+function getDailyGoals(){ const g=isTrialUser()?TRIAL_DAILY_GOAL:DAILY_GOAL; return{cloze:g, synthesis:g*ST_PER_SESSION}; }
 function getDailyLimits(){
   const cap=isTrialUser()?TRIAL_DAILY_CAP:STUDENT_DAILY_CAP;
   return{cloze:cap, synthesis:cap*ST_PER_SESSION};
@@ -1990,7 +1991,7 @@ async function loadAccountPage(){
           <div class="invite-banner-icon" style="font-size:40px;">🎁</div>
           <div>
             <div class="invite-banner-title">Share AL1 with friends</div>
-            <div class="invite-banner-desc">Friends get a 3-day free trial · You earn credits when they upgrade</div>
+            <div class="invite-banner-desc">Friends get a 7-day free trial · You earn credits when they upgrade</div>
           </div>
         </div>
         <div class="invite-banner-row">
@@ -2005,7 +2006,7 @@ async function loadAccountPage(){
     }else if(currentUser.role==='tester'){
       el.innerHTML=replyBannerHtml+`<div style="background:rgba(224,92,58,0.06);border:1.5px solid rgba(224,92,58,0.25);border-radius:12px;padding:14px;margin-bottom:14px;">
         <div style="font-size:14px;font-weight:700;color:#c05a00;margin-bottom:6px;">🔖 Trial Member</div>
-        <p style="font-size:13px;color:var(--text-dim);line-height:1.6;">You're on a 3-day trial. Contact your teacher to upgrade to a full Student plan.</p>
+        <p style="font-size:13px;color:var(--text-dim);line-height:1.6;">You're on a 7-day trial. Contact your teacher to upgrade to a full Student plan.</p>
       </div>`;
     }else{el.innerHTML=replyBannerHtml;}
 
@@ -4339,7 +4340,7 @@ function loadInviteBanner(){
       <div class="invite-banner-icon">🎁</div>
       <div>
         <div class="invite-banner-title">Share AL1 with friends</div>
-        <div class="invite-banner-desc">Friends get a 3-day free trial · You earn credits when they upgrade</div>
+        <div class="invite-banner-desc">Friends get a 7-day free trial · You earn credits when they upgrade</div>
       </div>
     </div>
     <div class="invite-banner-row">
@@ -4360,7 +4361,7 @@ function copyInviteCode(code){
 
 function shareInviteCode(code){
   const appUrl='https://al1-cloze-synthesis-coach.vercel.app';
-  const text=`Try AL1 Cloze & Synthesis Coach free for 3 days!\n🔑 Referral code: ${code}\n${appUrl}`;
+  const text=`Try AL1 Cloze & Synthesis Coach free for 7 days!\n🔑 Referral code: ${code}\n${appUrl}`;
   if(navigator.share){navigator.share({title:'AL1 Cloze & Synthesis Coach',text}).catch(()=>{});}
   else{navigator.clipboard.writeText(text).then(()=>showToast('Invite message copied — paste it to a friend!')).catch(()=>{const el=document.createElement('textarea');el.value=text;document.body.appendChild(el);el.select();document.execCommand('copy');document.body.removeChild(el);showToast('Invite message copied — paste it to a friend!');});}
 }
