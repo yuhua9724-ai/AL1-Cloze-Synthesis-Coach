@@ -1224,10 +1224,29 @@ async function loadWrongBank() {
       el.innerHTML = '<div class="wrong-bank-empty">✅ No recent mistakes — great work!</div>';
       return;
     }
+    await loadClozeFill(rows);
     el.innerHTML = rows.map(q => renderWrongCard(q)).join('');
   } catch(e) {
     el.innerHTML = '<div class="wrong-bank-empty">Error loading wrong bank.</div>';
   }
+}
+
+// 错题卡里只需要填错的空；同一句里做对的空直接把词填上，不然学生以为也要填
+async function loadClozeFill(rows) {
+  window._clozeFill = {};
+  const ids = [...new Set(rows.filter(r => r.question_type === 'cloze' && r.source_id).map(r => r.source_id))];
+  if (!ids.length) return;
+  try {
+    const passages = await sbFetch(`cloze_passages?id=in.(${ids.join(',')})&select=id,passage,answers`) || [];
+    passages.forEach(p => {
+      const keys = Object.keys(p.answers || {}).sort((a, b) => Number(a) - Number(b));
+      const nums = [];
+      (p.passage || '').replace(/\((\d{1,2})\)/g, (m, n) => { if (!nums.includes(n)) nums.push(n); });
+      const fill = {};
+      nums.forEach((n, i) => { const w = toAnswerList(p.answers[keys[i]])[0]; if (w) fill[n] = w; });
+      window._clozeFill[p.id] = fill;
+    });
+  } catch(e) { console.warn('load cloze fill failed', e); }
 }
 
 // ══════════════════════════════════
@@ -1457,6 +1476,8 @@ function renderWrongCard(q) {
       const marker = new RegExp(`\\(${b.blank_num}\\)(\\s*_{2,})?`);
       html = html.replace(marker, `<input type="text" class="fill-blank wrong-inline-blank" id="wretry-${q.id}-${b.blank_num}" onkeydown="if(event.key==='Enter')tryWrongFillInMulti('${q.id}')"/>`);
     });
+    const fill = (window._clozeFill || {})[q.source_id] || {};
+    html = html.replace(/\((\d{1,2})\)(\s*_{2,})?/g, (m, n) => fill[n] ? `<strong style="text-decoration:underline">${stEscapeHtml(fill[n])}</strong>` : m);
     questionHtml = html;
     (window._wrongBlanksData ||= {})[q.id] = blanksArr;
     bodyHtml = '<button class="wrong-retry-btn" onclick="tryWrongFillInMulti(\'' + q.id + '\')">Check</button>'
