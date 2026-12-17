@@ -130,6 +130,8 @@
   .oc-eyes{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 4px #fff)}
   .oc-eyes .look{animation:ocGlance 1.8s ease-in-out infinite}
   @keyframes ocGlance{0%,20%,100%{transform:translate(0,0)}35%,50%{transform:translate(-4px,0)}65%,85%{transform:translate(4px,0)}}
+  .oc-trail{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;border:2px solid #fff;background:rgba(255,255,255,.45);z-index:2;pointer-events:none;animation:ocTrail .6s ease-out forwards}
+  @keyframes ocTrail{to{opacity:0;transform:translateY(-18px) scale(.3)}}
   .oc-burst{position:absolute;left:50%;top:45%;width:16px;height:16px;margin:-8px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid #fff;pointer-events:none;animation:ocBurst 1.1s ease-out forwards}
   @keyframes ocBurst{to{transform:translate(var(--x),var(--y)) scale(1.7);opacity:0}}
   .oc-say{position:absolute;left:50%;top:36%;transform:translateX(-50%);z-index:4;white-space:nowrap;font-weight:800;font-size:17px;color:#211747;background:#fff;border-radius:99px;padding:7px 16px;animation:seaPop .35s ease-out;pointer-events:none}
@@ -388,7 +390,30 @@
 
   // 水母隐身：隐身 → 游到 Roby 背后 → 偷袭或 Boo → 游回来
   const later=(ms,fn)=>timers.push(setTimeout(fn,ms));
-  function clearSneak(){ timers.forEach(clearTimeout); timers=[]; sneak=null; }
+  const DASH=3000;
+  let trail=0;
+  function clearSneak(){ timers.forEach(clearTimeout); timers=[]; clearInterval(trail); sneak=null; }
+  // 隐身后只剩眼睛，在整片海里高速乱窜，身后拖泡泡
+  function dash(sea,pet){
+    const W=sea.clientWidth, H=sea.clientHeight, cx=pet.offsetLeft+pet.offsetWidth/2, cy=pet.offsetTop+45;
+    if(!sneak.path){
+      const rnd=(a,b)=>a+Math.random()*(b-a);
+      sneak.path=[[0,0]];
+      for(let i=0;i<11;i++) sneak.path.push([Math.round((i%2?rnd(W*.68,W-45):rnd(45,W*.32))-cx), Math.round(rnd(75,H-90)-cy)]);
+      sneak.path.push([0,0]); sneak.start=Date.now();
+    }
+    const frames=sneak.path.map(([x,y],i)=>{ const prev=sneak.path[i-1]||[x,y], tilt=Math.max(-30,Math.min(30,(x-prev[0])/6)); return {transform:`translate(${x}px,${y}px) rotate(${tilt}deg)`,easing:'cubic-bezier(.7,0,.3,1)'}; });
+    pet.style.transition='none';
+    const run=pet.animate(frames,{duration:DASH,fill:'forwards'});
+    run.currentTime=Date.now()-sneak.start;
+    clearInterval(trail);
+    trail=setInterval(()=>{
+      if(!sneak||sneak.phase!=='dash'||!pet.isConnected) return clearInterval(trail);
+      const a=pet.querySelector('.oc-art').getBoundingClientRect(), o=sea.getBoundingClientRect();
+      const b=document.createElement('div'); b.className='oc-trail'; b.style.left=(a.left+a.width/2-o.left)+'px'; b.style.top=(a.top+a.height*.38-o.top)+'px';
+      sea.appendChild(b); setTimeout(()=>b.remove(),600);
+    },45);
+  }
   function sneakTarget(d){
     const free=k=>k==='titan'?d.titan.hits<6:(d.hit_today||[]).indexOf(k)<0;
     if((target==='mini'||target==='x'||target==='titan')&&free(target)) return target;
@@ -398,8 +423,10 @@
     const d=G().data(); if(sneak||busy||!d) return;
     sneak={to:sneakTarget(d),phase:'hide'};
     draw(); G().play('soft');
-    later(1200,()=>{ sneak.phase='swim'; draw(); });
-    later(2600,()=>{ if(!sneak.to) return boo(); sneak.phase='ready'; draw(); later(7000,boo); });
+    const still=matchMedia('(prefers-reduced-motion:reduce)').matches, t=900+(still?0:DASH);
+    if(!still) later(900,()=>{ sneak.phase='dash'; draw(); G().sfx('zoom'); });
+    later(t,()=>{ sneak.phase='swim'; draw(); });
+    later(t+700,()=>{ if(!sneak.to) return boo(); sneak.phase='ready'; draw(); later(7000,boo); });
   }
   function boo(){
     if(!sneak) return;
@@ -421,7 +448,7 @@
     const foe=sneak.to&&box.querySelector('[data-pet="'+sneak.to+'"]');
     const add=(host,cls,text,tag)=>{ const n=document.createElement(tag||'div'); n.className=cls; n.textContent=text; host.appendChild(n); return n; };
     if(skillBtn) skillBtn.remove();
-    const hidden=sneak.phase==='hide'||sneak.phase==='swim'||sneak.phase==='ready';
+    const hidden=['hide','dash','swim','ready'].includes(sneak.phase);
     if(hidden){
       // 身体完全消失，只剩一双大眼睛
       pet.classList.add('oc-hidden'); if(sneak.phase==='hide') pet.classList.add('oc-fading');
@@ -432,6 +459,10 @@
       for(let i=0;i<14;i++){ const b=add(pet,'oc-burst',''), a=i/14*Math.PI*2; b.style.setProperty('--x',Math.round(Math.cos(a)*90)+'px'); b.style.setProperty('--y',Math.round(Math.sin(a)*75)+'px'); b.style.animationDelay=(i%3*.12)+'s'; }
       return;
     }
+    if(sneak.phase==='dash'){
+      box.querySelectorAll('[data-pet="mini"],[data-pet="x"]').forEach(r=>{ r.classList.add('oc-look'); add(r,'oc-huh','?','i'); });
+      return dash(sea,pet);
+    }
     if(foe){
       // 停在目标靠近海中央的一侧
       const s=sea.getBoundingClientRect(), f=foe.getBoundingClientRect();
@@ -439,7 +470,7 @@
       const dx=f.left+f.width/2-s.left+(left?1:-1)*s.width*.2-(pet.offsetLeft+pet.offsetWidth/2);
       const dy=f.top+f.height/2-s.top+(up?-1:1)*55-(pet.offsetTop+pet.offsetHeight/2);
       const move='translate('+Math.round(dx)+'px,'+Math.round(dy)+'px)';
-      if(sneak.phase==='swim'&&!sneak.moved){ sneak.moved=true; pet.getBoundingClientRect(); }
+      if(sneak.phase==='swim'&&!sneak.moved){ sneak.moved=true; pet.style.transition='transform .5s ease-in-out'; pet.getBoundingClientRect(); }
       else pet.style.transition='none';
       pet.style.transform=move;
       if(sneak.phase==='swim'||sneak.phase==='ready'){ foe.classList.add('oc-look'); add(foe,'oc-huh','?','i'); }
