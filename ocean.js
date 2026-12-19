@@ -192,8 +192,10 @@
   const BITE='<svg class="oc-bite" viewBox="0 0 22 18" aria-hidden="true"><path d="M1 0 L3 10 Q7 9 7 14 Q11 12 12 17 Q17 14 17 9 L21 0 Z" fill="#1fb3e8" stroke="#e8344f" stroke-width="2.5" stroke-linejoin="round"/></svg>';
 
   // 被八爪鱼喷到：一大团黑墨留在身上（带两只小眼睛），答对题恢复后才消失；其余仍是缺口
-  const INK='<i class="oc-ink" aria-hidden="true"><b class="e1"></b><b class="e2"></b><b class="d1"></b><b class="d2"></b></i>';
-  const woundMark=p=>(p.hurt_by||p.hurtBy)==='octopus'?INK:BITE;
+  // 墨只盖住身体中间（左、上、宽、高，占整张图的百分比），尾巴、鳍、触手和头型露在外面，还认得出是谁
+  const INKBOX={fish:[24,16,56,66],shark:[24,10,44,52],reefshark:[30,30,40,52],octopus:[27,4,46,62],jellyfish:[28,4,44,58],manta:[40,14,48,70]};
+  const ink=sp=>{ const b=INKBOX[sp]||[6,4,88,92]; return `<i class="oc-ink" aria-hidden="true" style="left:${b[0]}%;top:${b[1]}%;width:${b[2]}%;height:${b[3]}%"><b class="e1"></b><b class="e2"></b><b class="d1"></b><b class="d2"></b></i>`; };
+  const woundMark=p=>(p.hurt_by||p.hurtBy)==='octopus'?ink(p.species):BITE;
 
   function picture(p){
     if(p.species==='manta') return `<img alt="Manta ray" data-manta="${p.colour}" src="ocean/manta-${p.colour}-d.png">`;
@@ -476,7 +478,7 @@
       for(let k=0;k<bits;k++){ const b=put('oc-bit',S.bits[k%3],x,y), a=k/bits*Math.PI*2+i; b.style.setProperty('--x',Math.round(Math.cos(a)*(last?150:85))+'px'); b.style.setProperty('--y',Math.round(Math.sin(a)*(last?130:75))+'px'); }
       if(sp==='octopus'){
         const sp2=put('oc-splat','',x+(i-1)*18,y+(i-1)*10); sp2.style.width=sp2.style.height=(last?130:i?95:70)+'px';
-        if(last&&!blocked){ const art=foe.querySelector('.oc-art'); if(art&&!art.querySelector('.oc-ink')) art.insertAdjacentHTML('beforeend',INK); }
+        if(last&&!blocked){ const art=foe.querySelector('.oc-art'); if(art&&!art.querySelector('.oc-ink')) art.insertAdjacentHTML('beforeend',ink(((G().data().others||[]).find(o=>o.id===t)||{}).species)); }
       }
       if(last&&!blocked) put('oc-flash','',0,0).style.cssText='';
       await pause(last?330:260);
