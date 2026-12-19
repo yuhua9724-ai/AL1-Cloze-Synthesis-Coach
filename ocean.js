@@ -207,20 +207,27 @@
       return `<svg class="oc-ink" aria-hidden="true" viewBox="0 0 100 64" preserveAspectRatio="xMidYMid meet" style="left:${box[0]}%;top:${box[1]}%;width:${box[2]}%;height:${box[3]}%">${g}</svg>`; };
   })();
   const ink=inkSvg;
+  // 被八爪鱼喷到时用画好的原画墨渍层（透明PNG，盖在任何颜色上）；每种生物和头型各一张，按原图画布位置对齐
+  const INKIMG={fish:[0,0,120,78],shark:[-6,-48,276,250],octopus:[0,0,120,112],jellyfish:[0,0,120,124],reefshark:[0,0,160,88]};
+  const inkStyle=(sp,st)=>{ const m=PET_META[sp]; return (m&&m.styles&&m.styles.length)?(st||0):0; };
+  const inkImg=(sp,st)=>{ const b=INKIMG[sp]; return b?`<image class="oc-inkimg" href="ocean/ink-${sp}-${inkStyle(sp,st)}.png" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" preserveAspectRatio="none" style="pointer-events:none"></image>`:''; };
+  const withInk=(h,sp,st)=>{ const im=inkImg(sp,st), i=h.lastIndexOf('</svg>'); return (im&&i>0)?h.slice(0,i)+im+h.slice(i):h; };
+  const octoHurt=p=>!!p.hurt&&(p.hurt_by||p.hurtBy)==='octopus';
   // 假同学没人帮它们答题，永远不会恢复：身上画满伤口（多个缺口、创可贴，被喷墨的再加溅墨）
   const biteAt=(x,y,r,w)=>BITE.replace('class="oc-bite"',`class="oc-bite" style="left:${x}%;top:${y}%;width:${w}px;height:${Math.round(w*.8)}px;margin:-8px 0 0 -10px;rotate:${r}deg"`);
   const manyWounds=p=>{
     const b=INKBOX[p.species]||[6,4,88,92], at=(fx,fy)=>[Math.round(b[0]+b[2]*fx),Math.round(b[1]+b[3]*fy)];
     const spots=[[.2,.3,-20,20],[.72,.22,25,18],[.45,.62,5,22],[.82,.68,-30,16],[.12,.7,15,16]];
     const inked=(p.hurt_by||p.hurtBy)==='octopus';
-    return (inked?ink(p.species):'')+spots.slice(0,inked?3:5).map(o=>{ const q=at(o[0],o[1]); return biteAt(q[0],q[1],o[2],o[3]); }).join('')
+    return (inked&&!INKIMG[p.species]?ink(p.species):'')+spots.slice(0,inked?3:5).map(o=>{ const q=at(o[0],o[1]); return biteAt(q[0],q[1],o[2],o[3]); }).join('')
       +'<i class="oc-badge" style="right:auto;left:2px;bottom:auto;top:0">\u{1FA79}</i><i class="oc-badge" style="right:30%;bottom:30%">\u{1FA79}</i>';
   };
-  const woundMark=p=>p.bot?manyWounds(p):(p.hurt_by||p.hurtBy)==='octopus'?ink(p.species):BITE;
+  const woundMark=p=>p.bot?manyWounds(p):(p.hurt_by||p.hurtBy)==='octopus'?(INKIMG[p.species]?'':ink(p.species)):BITE;
 
   function picture(p){
     if(p.species==='manta') return `<img alt="Manta ray" data-manta="${p.colour}" src="ocean/manta-${p.colour}-d.png">`;
-    return G().art(p.species,p.colour,p.style);
+    const h=G().art(p.species,p.colour,p.style);
+    return octoHurt(p)?withInk(h,p.species,p.style):h;
   }
   function lv(e){ return G().levelOf(e); }
 
@@ -501,7 +508,7 @@
       for(let k=0;k<bits;k++){ const b=put('oc-bit',S.bits[k%3],x,y), a=k/bits*Math.PI*2+i; b.style.setProperty('--x',Math.round(Math.cos(a)*(last?150:85))+'px'); b.style.setProperty('--y',Math.round(Math.sin(a)*(last?130:75))+'px'); }
       if(sp==='octopus'){
         const sp2=put('oc-splat','',x+(i-1)*18,y+(i-1)*10); sp2.style.width=sp2.style.height=(last?130:i?95:70)+'px';
-        if(last&&!blocked){ const art=foe.querySelector('.oc-art'); if(art&&!art.querySelector('.oc-ink')) art.insertAdjacentHTML('beforeend',ink(((G().data().others||[]).find(o=>o.id===t)||{}).species)); }
+        if(last&&!blocked){ const art=foe.querySelector('.oc-art'); if(art&&!art.querySelector('.oc-ink,.oc-inkimg')){ const fo=(G().data().others||[]).find(o=>o.id===t)||{}, svg=art.querySelector('svg'), im=inkImg(fo.species,fo.style); if(svg&&im) svg.insertAdjacentHTML('beforeend',im); else art.insertAdjacentHTML('beforeend',ink(fo.species)); } }
       }
       if(last&&!blocked) put('oc-flash','',0,0).style.cssText='';
       await pause(last?330:260);
