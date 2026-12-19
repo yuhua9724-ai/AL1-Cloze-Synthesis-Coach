@@ -168,22 +168,18 @@
   .oc-puff{position:absolute;left:4px;bottom:6px;width:18px;height:18px;border-radius:50%;background:#c7e86b;opacity:0;pointer-events:none;animation:ocPuff 1.4s ease-out}
   @keyframes ocPuff{15%{opacity:.95}100%{opacity:0;transform:translate(-56px,30px) scale(2.6)}}
   @keyframes ocSwim{50%{transform:translateY(-6px)}}
-  .oc-ink{position:absolute;left:6%;top:4%;width:88%;height:92%;z-index:3;pointer-events:none;border-radius:52% 48% 56% 44%/58% 52% 48% 42%;background:radial-gradient(circle at 35% 30%,#3a3a52 0 7%,#15151f 8% 100%);box-shadow:0 0 0 3px #0b0b12;animation:ocInkWob 2.4s ease-in-out infinite}
-  .oc-ink b{position:absolute;display:block}
-  .oc-ink .e1,.oc-ink .e2{top:30%;width:15%;height:20%;border-radius:50%;background:#fff}
-  .oc-ink .e1{left:28%}.oc-ink .e2{left:56%}
-  .oc-ink .e1:after,.oc-ink .e2:after{content:'';position:absolute;left:30%;top:40%;width:42%;height:48%;border-radius:50%;background:#15151f}
-  .oc-ink .d1,.oc-ink .d2{top:88%;width:10%;height:14%;border-radius:0 0 99px 99px;background:#15151f;animation:ocDrip 1.8s ease-in infinite}
-  .oc-ink .d1{left:22%}.oc-ink .d2{left:64%;animation-delay:.7s}
-  @keyframes ocInkWob{50%{transform:scale(1.04,.97) rotate(1.5deg)}}
-  @keyframes ocDrip{60%{height:30%}}
-  .oc-inkball{position:absolute;z-index:6;width:30px;height:30px;margin:-15px;border-radius:50%;background:#15151f;scale:var(--k,1);transition:left .27s ease-in,top .27s ease-in;pointer-events:none;box-shadow:0 0 0 3px #3a3a52}
-  .oc-splat{position:absolute;z-index:6;transform:translate(-50%,-50%);border-radius:58% 42% 55% 45%/48% 58% 42% 52%;background:radial-gradient(circle at 38% 32%,#3a3a52 0 6%,#15151f 7% 100%);animation:ocSplat .9s ease-out forwards;pointer-events:none}
+  .oc-ink{position:absolute;z-index:3;pointer-events:none;overflow:visible}
+  .oc-ink .dr{animation:ocDrip 2.2s ease-in infinite}
+  .oc-ink .dr:nth-of-type(2n){animation-delay:.8s}
+  @keyframes ocDrip{50%{transform:translateY(2.2px)}}
+  .oc-jet{position:absolute;z-index:6;transform-origin:0 50%;background:linear-gradient(90deg,#2f1a5c,#4a2a8a 70%,#2f1a5c);clip-path:polygon(0 38%,100% 0,100% 100%,0 62%);pointer-events:none;animation:ocJet .62s ease-out forwards}
+  @keyframes ocJet{0%{scale:0 1;opacity:1}40%{scale:1 1;opacity:1}100%{scale:1 1;opacity:0}}
+  .oc-splat{position:absolute;z-index:6;transform:translate(-50%,-50%);border-radius:58% 42% 55% 45%/48% 58% 42% 52%;background:radial-gradient(circle at 38% 32%,#6a4bb5 0 6%,#2f1a5c 7% 100%);animation:ocSplat .9s ease-out forwards;pointer-events:none}
   @keyframes ocSplat{0%{scale:.2}25%{scale:1.1}80%{scale:1;opacity:1}100%{scale:1;opacity:0}}
   .oc-wrap{position:absolute;z-index:6;width:130px;height:130px;margin:-65px;border-radius:50%;border:8px dashed #a56bff;box-shadow:0 0 18px #c79bff,inset 0 0 18px #c79bff;animation:ocWrap .9s ease-out forwards;pointer-events:none}
   @keyframes ocWrap{0%{scale:1.9;rotate:0deg;opacity:0}30%{opacity:1}100%{scale:.55;rotate:540deg;opacity:.9}}
   .oc-venom .oc-art>svg,.oc-venom .oc-art>img{filter:drop-shadow(0 0 12px #b46bff) hue-rotate(60deg) saturate(1.6)}
-  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark,.oc-eye-swing,.oc-eye-bob,.oc-pupil,.oc-bub,.oc-mad,.oc-angry .oc-art,.oc-eyes .look,.oc-hidden .oc-art>svg,.oc-charge,.oc-quake,.oc-flash,.oc-talking .oc-art,.oc-speech,.oc-ink,.oc-ink b,.oc-wrap,.oc-splat{animation:none!important}.oc-inkball{transition:none!important}.oc-flash{display:none}.oc-me{transition:none}}`;
+  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark,.oc-eye-swing,.oc-eye-bob,.oc-pupil,.oc-bub,.oc-mad,.oc-angry .oc-art,.oc-eyes .look,.oc-hidden .oc-art>svg,.oc-charge,.oc-quake,.oc-flash,.oc-talking .oc-art,.oc-speech,.oc-ink .dr,.oc-jet,.oc-wrap,.oc-splat{animation:none!important}.oc-flash{display:none}.oc-me{transition:none}}`;
   document.head.insertAdjacentHTML('beforeend','<style>'+css+NPC.css+'</style>');
 
   const G=()=>window.Game.kit;
@@ -194,7 +190,23 @@
   // 被八爪鱼喷到：一大团黑墨留在身上（带两只小眼睛），答对题恢复后才消失；其余仍是缺口
   // 墨只盖住身体中间（左、上、宽、高，占整张图的百分比），尾巴、鳍、触手和头型露在外面，还认得出是谁
   const INKBOX={fish:[24,16,56,66],shark:[24,10,44,52],reefshark:[30,30,40,52],octopus:[27,4,46,62],jellyfish:[28,4,44,58],manta:[40,14,48,70]};
-  const ink=sp=>{ const b=INKBOX[sp]||[6,4,88,92]; return `<i class="oc-ink" aria-hidden="true" style="left:${b[0]}%;top:${b[1]}%;width:${b[2]}%;height:${b[3]}%"><b class="e1"></b><b class="e2"></b><b class="d1"></b><b class="d2"></b></i>`; };
+  // 溅墨：一块块深紫墨渍散在身体上（形状按物种固定，不会每次重画都变），带滴墨和小墨点，生物原来的样子仍看得见
+  const inkSvg=(()=>{
+    const rnd=seed=>()=>((seed=(seed*16807)%2147483647)-1)/2147483646;
+    const blob=(cx,cy,r,R)=>{ const n=9, pts=[]; for(let i=0;i<n;i++){ const a=i/n*Math.PI*2, k=r*(.72+R()*.5); pts.push([cx+Math.cos(a)*k,cy+Math.sin(a)*k*.85]); }
+      let d=''; for(let i=0;i<n;i++){ const p=pts[i], q=pts[(i+1)%n], m=[(p[0]+q[0])/2,(p[1]+q[1])/2]; d+=(i?'Q':'M')+(i?p[0].toFixed(1)+' '+p[1].toFixed(1)+' ':'')+(i?m[0].toFixed(1)+' '+m[1].toFixed(1):((p[0]+pts[n-1][0])/2).toFixed(1)+' '+((p[1]+pts[n-1][1])/2).toFixed(1)); }
+      return d+'Z'; };
+    const SPOTS=[[20,22,15],[50,30,18],[80,20,14],[32,46,13],[68,46,14],[52,10,9]];
+    const DROPS=[[20,34,16],[68,56,6],[50,46,10],[32,56,5],[82,30,10]];
+    const DOTS=[[10,38,2.2],[90,36,2],[58,57,2.4],[86,6,1.8],[12,8,2],[44,56,1.6]];
+    return sp=>{ const R=rnd([...String(sp)].reduce((h,c)=>h*31+c.charCodeAt(0),7)%2147483000+11), box=INKBOX[sp]||[6,4,88,92];
+      let g='';
+      SPOTS.forEach(o=>{ g+=`<path d="${blob(o[0],o[1],o[2],R)}" fill="#2f1a5c"/><ellipse cx="${o[0]-o[2]*.3}" cy="${o[1]-o[2]*.35}" rx="${o[2]*.22}" ry="${o[2]*.12}" fill="#6a4bb5" opacity=".7"/>`; });
+      DROPS.forEach(o=>{ g+=`<g class="dr"><rect x="${o[0]-1.8}" y="${o[1]}" width="3.6" height="${o[2]}" rx="1.8" fill="#2f1a5c"/><circle cx="${o[0]}" cy="${o[1]+o[2]}" r="2.6" fill="#2f1a5c"/></g>`; });
+      DOTS.forEach(o=>{ g+=`<circle cx="${o[0]}" cy="${o[1]}" r="${o[2]}" fill="#2f1a5c"/>`; });
+      return `<svg class="oc-ink" aria-hidden="true" viewBox="0 0 100 64" preserveAspectRatio="xMidYMid meet" style="left:${box[0]}%;top:${box[1]}%;width:${box[2]}%;height:${box[3]}%">${g}</svg>`; };
+  })();
+  const ink=inkSvg;
   const woundMark=p=>(p.hurt_by||p.hurtBy)==='octopus'?ink(p.species):BITE;
 
   function picture(p){
@@ -418,7 +430,7 @@
   }
   const pause=ms=>new Promise(r=>setTimeout(r,ms));
   const STYLE={
-    octopus:{words:['SPLAT!','SQUIRT!','INK BOMB!!'],pow:'\u{1F4A5}',bits:['\u26AB','\u{1F311}','\u2728']},
+    octopus:{words:['SPLAT!','SQUIRT!','INK BOMB!!'],pow:'\u{1F4A5}',bits:['\u{1F7E3}','\u{1F7E3}','\u2728']},
     shark:{words:['BONK!','WHAM!','HAMMER SMASH!!'],pow:'\u{1F4A5}',bits:['\u2B50','\u{1F4AB}','\u2728']},
     manta:{words:['SLAP!','WHAP!','BELLY SLAM!!'],pow:'\u{1F44B}',bits:['\u{1F4A6}','\u{1F4A7}','\u2728']},
     jellyfish:{words:['WRAP!','STING!','VENOM!!'],pow:'\u{1F49C}',bits:['\u{1F49C}','\u{1F52E}','\u2728']},
@@ -443,9 +455,9 @@
     const squirtInk=async(i,last)=>{
       const dx=x-cx, dy=y-cy, len=Math.max(1,Math.hypot(dx,dy));
       go(cx-dx/len*16,cy-dy/len*16,0,.9); await pause(130);
-      const b=document.createElement('div'); b.className='oc-inkball'; b.style.left=cx+'px'; b.style.top=cy+'px'; b.style.setProperty('--k',last?2.4:1.4); sea.appendChild(b);
-      void b.offsetWidth; b.style.left=x+'px'; b.style.top=y+'px';
-      await pause(270); b.remove(); go(cx,cy,0,1.05);
+      const jet=document.createElement('div'); jet.className='oc-jet'; jet.style.left=cx+'px'; jet.style.top=(cy-(last?20:12))+'px'; jet.style.width=Math.round(len)+'px'; jet.style.height=(last?40:24)+'px'; jet.style.rotate=Math.atan2(dy,dx)+'rad'; sea.appendChild(jet);
+      G().sfx('bite');
+      await pause(300); jet.remove(); go(cx,cy,0,1.05);
     };
     const ram=async(i,last)=>{
       const side=(x>sea.clientWidth/2?-1:1)*(i%2?-1:1);
