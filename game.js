@@ -161,7 +161,7 @@
           ${lv<3?'<span class="sea-shield">New player: protected until Level 3</span>':''}</div>
       </div>`:`<div class="sea-choose"><div class="sea-name">Tap to choose your Sea Buddy</div><div class="sea-kinds">${picks}</div></div>`}
       <div class="sea-body">
-        ${last.hurt?`<div class="sea-tip" style="margin:0"><div><b>${last.hurt.by_species==='octopus'?'Yuck! '+stEscapeHtml(last.hurt.by)+' squirted ink on you.':'Ouch! '+stEscapeHtml(last.hurt.by)+' bit you.'}</b> Get 5 right to heal: ${last.hurt.done} / 5</div><div style="display:flex;gap:8px"><button type="button" class="sea-btn sea-breathe" data-go="cloze" style="flex:1">\u26A1 Heal with Cloze</button><button type="button" class="sea-btn" data-go="synthesis" style="flex:1">\u26A1 Heal with S&amp;T</button></div></div>`:''}
+        ${last.hurt?`<div class="sea-tip" style="margin:0"><div><b>${last.hurt.by_species==='octopus'?'Yuck! '+stEscapeHtml(last.hurt.by)+' squirted ink on you.':'Ouch! '+stEscapeHtml(last.hurt.by)+' bit you.'}</b> Get 5 right to heal: ${last.hurt.done} / 5</div><button type="button" class="sea-btn sea-breathe" id="sea-repair" style="width:100%">\u{1F527} Repair at the pump</button><div id="sea-repair-pick" style="display:none"><div style="font-size:13px;text-align:center;margin:2px 0 6px"><b>Pick a pump:</b></div><div style="display:flex;gap:8px"><button type="button" class="sea-btn" data-go="cloze" style="flex:1">Cloze</button><button type="button" class="sea-btn" data-go="synthesis" style="flex:1">S&amp;T</button></div></div></div>`:''}
         <div class="sea-row"><span>⚡ Energy</span><span style="color:#5b41ec">${next?e+' / '+next+' to Level '+(lv+1):e+' (top level)'}</span></div>
         <div class="sea-bar" role="progressbar" aria-label="Energy" aria-valuenow="${e}" aria-valuemin="${prev}" aria-valuemax="${next||e}"><div style="width:${pct}%"></div></div>
         <div class="sea-earn-title">Earn Rewards</div>
@@ -181,6 +181,7 @@
       const to=btn.dataset.go;
       if(to==='mistakes') showTab('mistakes'); else selectTopicById(to);
     });
+    const rp=el.querySelector('#sea-repair'); if(rp) rp.onclick=()=>{ const pick=el.querySelector('#sea-repair-pick'); pick.style.display='block'; rp.classList.remove('sea-breathe'); };
     el.querySelectorAll('[data-pick]').forEach(btn=>btn.onclick=()=>openChooser(btn.dataset.pick));
   }
 

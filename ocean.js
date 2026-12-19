@@ -10,7 +10,7 @@
   const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Speed Charge','dash'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible','vanish'],manta:['Belly Flip','flip']};
   const FRAMES=[['d',-1],['a',-1],['b',-1],['c',1],['b',1],['a',1],['d',1]];
   const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53]];
-  let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], fierce=null, demo=null, talk=null, talkTimer=0;
+  let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], repairOpen=false, fierce=null, demo=null, talk=null, talkTimer=0;
 
   const css=`
   .oc{position:fixed;inset:0;z-index:390;background:#f6f5fc;overflow-y:auto;color:#211747;font-family:'Outfit',sans-serif}
@@ -336,7 +336,7 @@
         ${robot('mini',d)}${robot('x',d)}
         ${chomp?`<div class="oc-chomp" role="status">${chomp}</div>`:''}
       </div>
-      ${d.hurt?`<div class="oc-box oc-hurt"><b>${d.hurt.by_species==='octopus'?'Yuck! '+esc(d.hurt.by)+' squirted ink on you.':'Ouch! '+esc(d.hurt.by)+' bit you.'}</b><div>Get 5 right in Cloze or S&amp;T to heal: <b>${d.hurt.done} / 5</b></div><div style="font-size:13px">Your level and energy are safe. Heal to get a shield and +10 energy.${d.hurt.by_species==='octopus'?' The ink washes off when you heal.':''}</div><div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="sea-btn sea-breathe" data-go="cloze" style="flex:1">\u26A1 Heal with Cloze</button><button type="button" class="sea-btn" data-go="synthesis" style="flex:1">\u26A1 Heal with S&amp;T</button></div></div>`:''}
+      ${d.hurt?`<div class="oc-box oc-hurt"><b>${d.hurt.by_species==='octopus'?'Yuck! '+esc(d.hurt.by)+' squirted ink on you.':'Ouch! '+esc(d.hurt.by)+' bit you.'}</b><div>Get 5 right in Cloze or S&amp;T to heal: <b>${d.hurt.done} / 5</b></div><div style="font-size:13px">Your level and energy are safe. Heal to get a shield and +10 energy.${d.hurt.by_species==='octopus'?' The ink washes off when you heal.':''}</div><button type="button" class="sea-btn${repairOpen?'':' sea-breathe'}" data-act="repair" style="margin-top:8px;width:100%">\u{1F527} Repair at the pump</button>${repairOpen?`<div style="font-size:13px;margin-top:8px;text-align:center"><b>Pick a pump:</b></div><div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="sea-btn" data-go="cloze" style="flex:1">Cloze</button><button type="button" class="sea-btn" data-go="synthesis" style="flex:1">S&amp;T</button></div>`:''}</div>`:''}
       <div class="oc-box oc-energy"><div class="oc-row">
         <div class="oc-lv">${small(G().art(mine.species,mine.colour,mine.style))}Lv ${level} now</div>
         <div style="flex:1;min-width:0"><div class="sea-row"><span>\u26A1 Energy</span><span style="color:#5b41ec">${d.energy}${next?' / '+next:''}</span></div>
@@ -357,6 +357,7 @@
       if(a==='attack') return attack();
       if(a==='skill') return useSkill();
       if(a==='help') return startTour();
+      if(a==='repair'){ repairOpen=!repairOpen; draw(); return; }
       if(a==='sound') return window.Game.toggleMute();
       panel=panel===a?null:a; draw();
       const last=box.querySelector('.oc-list'); if(last) last.scrollIntoView({block:'nearest'});
@@ -697,7 +698,7 @@
     const box=document.createElement('div');
     box.className='oc'; box.id='ocean'; box.setAttribute('role','dialog'); box.setAttribute('aria-label','My Ocean');
     document.body.appendChild(box);
-    target=null; panel=null; chomp=''; broke=null; fierce=null; clearSneak();
+    target=null; panel=null; repairOpen=false; chomp=''; broke=null; fierce=null; clearSneak();
     draw();
     await G().refresh(true); draw();
     const d=G().data(); if(el()&&d&&d.pet&&!seen()) startTour();
