@@ -161,7 +161,7 @@
           ${lv<3?'<span class="sea-shield">New player: protected until Level 3</span>':''}</div>
       </div>`:`<div class="sea-choose"><div class="sea-name">Tap to choose your Sea Buddy</div><div class="sea-kinds">${picks}</div></div>`}
       <div class="sea-body">
-        ${last.hurt?`<div class="sea-tip" style="margin:0"><div><b>Ouch! ${stEscapeHtml(last.hurt.by)} bit you.</b> Get 5 right to heal: ${last.hurt.done} / 5</div></div>`:''}
+        ${last.hurt?`<div class="sea-tip" style="margin:0"><div><b>${last.hurt.by_species==='octopus'?'Yuck! '+stEscapeHtml(last.hurt.by)+' squirted ink on you.':'Ouch! '+stEscapeHtml(last.hurt.by)+' bit you.'}</b> Get 5 right to heal: ${last.hurt.done} / 5</div></div>`:''}
         <div class="sea-row"><span>⚡ Energy</span><span style="color:#5b41ec">${next?e+' / '+next+' to Level '+(lv+1):e+' (top level)'}</span></div>
         <div class="sea-bar" role="progressbar" aria-label="Energy" aria-valuenow="${e}" aria-valuemin="${prev}" aria-valuemax="${next||e}"><div style="width:${pct}%"></div></div>
         <div class="sea-earn-title">Earn Rewards</div>

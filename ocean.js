@@ -168,13 +168,32 @@
   .oc-puff{position:absolute;left:4px;bottom:6px;width:18px;height:18px;border-radius:50%;background:#c7e86b;opacity:0;pointer-events:none;animation:ocPuff 1.4s ease-out}
   @keyframes ocPuff{15%{opacity:.95}100%{opacity:0;transform:translate(-56px,30px) scale(2.6)}}
   @keyframes ocSwim{50%{transform:translateY(-6px)}}
-  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark,.oc-eye-swing,.oc-eye-bob,.oc-pupil,.oc-bub,.oc-mad,.oc-angry .oc-art,.oc-eyes .look,.oc-hidden .oc-art>svg,.oc-charge,.oc-quake,.oc-flash,.oc-talking .oc-art,.oc-speech{animation:none!important}.oc-flash{display:none}.oc-me{transition:none}}`;
+  .oc-ink{position:absolute;left:6%;top:4%;width:88%;height:92%;z-index:3;pointer-events:none;border-radius:52% 48% 56% 44%/58% 52% 48% 42%;background:radial-gradient(circle at 35% 30%,#3a3a52 0 7%,#15151f 8% 100%);box-shadow:0 0 0 3px #0b0b12;animation:ocInkWob 2.4s ease-in-out infinite}
+  .oc-ink b{position:absolute;display:block}
+  .oc-ink .e1,.oc-ink .e2{top:30%;width:15%;height:20%;border-radius:50%;background:#fff}
+  .oc-ink .e1{left:28%}.oc-ink .e2{left:56%}
+  .oc-ink .e1:after,.oc-ink .e2:after{content:'';position:absolute;left:30%;top:40%;width:42%;height:48%;border-radius:50%;background:#15151f}
+  .oc-ink .d1,.oc-ink .d2{top:88%;width:10%;height:14%;border-radius:0 0 99px 99px;background:#15151f;animation:ocDrip 1.8s ease-in infinite}
+  .oc-ink .d1{left:22%}.oc-ink .d2{left:64%;animation-delay:.7s}
+  @keyframes ocInkWob{50%{transform:scale(1.04,.97) rotate(1.5deg)}}
+  @keyframes ocDrip{60%{height:30%}}
+  .oc-inkball{position:absolute;z-index:6;width:30px;height:30px;margin:-15px;border-radius:50%;background:#15151f;scale:var(--k,1);transition:left .27s ease-in,top .27s ease-in;pointer-events:none;box-shadow:0 0 0 3px #3a3a52}
+  .oc-splat{position:absolute;z-index:6;transform:translate(-50%,-50%);border-radius:58% 42% 55% 45%/48% 58% 42% 52%;background:radial-gradient(circle at 38% 32%,#3a3a52 0 6%,#15151f 7% 100%);animation:ocSplat .9s ease-out forwards;pointer-events:none}
+  @keyframes ocSplat{0%{scale:.2}25%{scale:1.1}80%{scale:1;opacity:1}100%{scale:1;opacity:0}}
+  .oc-wrap{position:absolute;z-index:6;width:130px;height:130px;margin:-65px;border-radius:50%;border:8px dashed #a56bff;box-shadow:0 0 18px #c79bff,inset 0 0 18px #c79bff;animation:ocWrap .9s ease-out forwards;pointer-events:none}
+  @keyframes ocWrap{0%{scale:1.9;rotate:0deg;opacity:0}30%{opacity:1}100%{scale:.55;rotate:540deg;opacity:.9}}
+  .oc-venom .oc-art>svg,.oc-venom .oc-art>img{filter:drop-shadow(0 0 12px #b46bff) hue-rotate(60deg) saturate(1.6)}
+  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark,.oc-eye-swing,.oc-eye-bob,.oc-pupil,.oc-bub,.oc-mad,.oc-angry .oc-art,.oc-eyes .look,.oc-hidden .oc-art>svg,.oc-charge,.oc-quake,.oc-flash,.oc-talking .oc-art,.oc-speech,.oc-ink,.oc-ink b,.oc-wrap,.oc-splat{animation:none!important}.oc-inkball{transition:none!important}.oc-flash{display:none}.oc-me{transition:none}}`;
   document.head.insertAdjacentHTML('beforeend','<style>'+css+NPC.css+'</style>');
 
   const G=()=>window.Game.kit;
   const el=()=>document.getElementById('ocean');
   const esc=s=>stEscapeHtml(String(s==null?'':s));
   const BITE='<svg class="oc-bite" viewBox="0 0 22 18" aria-hidden="true"><path d="M1 0 L3 10 Q7 9 7 14 Q11 12 12 17 Q17 14 17 9 L21 0 Z" fill="#1fb3e8" stroke="#e8344f" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+
+  // 被八爪鱼喷到：一大团黑墨留在身上（带两只小眼睛），答对题恢复后才消失；其余仍是缺口
+  const INK='<i class="oc-ink" aria-hidden="true"><b class="e1"></b><b class="e2"></b><b class="d1"></b><b class="d2"></b></i>';
+  const woundMark=p=>(p.hurt_by||p.hurtBy)==='octopus'?INK:BITE;
 
   function picture(p){
     if(p.species==='manta') return `<img alt="Manta ray" data-manta="${p.colour}" src="ocean/manta-${p.colour}-d.png">`;
@@ -186,7 +205,7 @@
     const level=lv(p.energy);
     return `<button type="button" class="oc-pet${mine?' oc-me':''}${!mine&&target===p.id?' on':''}" data-pet="${p.id}"${pos?` style="left:${pos[0]}%;top:${pos[1]}%"`:''}>
       ${level<3?'<span class="oc-halo" title="New player protection"></span>':''}
-      <span class="oc-art">${picture(p)}${p.hurt?BITE+'<i class="oc-badge">\u{1FA79}</i>':p.shield?'<i class="oc-badge">\u{1F6E1}\uFE0F</i>':''}</span>
+      <span class="oc-art">${picture(p)}${p.hurt?woundMark(p)+'<i class="oc-badge">\u{1FA79}</i>':p.shield?'<i class="oc-badge">\u{1F6E1}\uFE0F</i>':''}</span>
       <span class="oc-tag">${mine?'You \u00B7 ':''}${esc(p.name)} \u00B7 Lv ${level}</span></button>`;
   }
 
@@ -236,7 +255,7 @@
       <div style="font:700 11px 'Outfit';color:#fff;text-shadow:0 1px 3px #06466b">${hits>=6?'Back tomorrow':hits===5?'Only 1 hit left!':(6-hits)+' hits left'}</div></div>`;
   }
 
-  function me(d){ const p=d.pet||{}; return {id:d.me,species:p.species,colour:p.colour,style:p.style,name:p.nickname||PET_META[p.species].name,energy:d.energy,hurt:!!d.hurt,shield:d.shield}; }
+  function me(d){ const p=d.pet||{}; return {id:d.me,species:p.species,colour:p.colour,style:p.style,name:p.nickname||PET_META[p.species].name,energy:d.energy,hurt:!!d.hurt,hurtBy:d.hurt&&d.hurt.by_species,shield:d.shield}; }
 
   function choice(d){
     const cards=d.cards, hurt=!!d.hurt;
@@ -303,7 +322,7 @@
         ${robot('mini',d)}${robot('x',d)}
         ${chomp?`<div class="oc-chomp" role="status">${chomp}</div>`:''}
       </div>
-      ${d.hurt?`<div class="oc-box oc-hurt"><b>Ouch! ${esc(d.hurt.by)} bit you.</b><div>Get 5 right in Cloze or S&amp;T to heal: <b>${d.hurt.done} / 5</b></div><div style="font-size:13px">Your level and energy are safe. Heal to get a shield and +10 energy.</div><button type="button" class="sea-btn" data-go="cloze" style="margin-top:8px;width:100%">Answer to heal</button></div>`:''}
+      ${d.hurt?`<div class="oc-box oc-hurt"><b>${d.hurt.by_species==='octopus'?'Yuck! '+esc(d.hurt.by)+' squirted ink on you.':'Ouch! '+esc(d.hurt.by)+' bit you.'}</b><div>Get 5 right in Cloze or S&amp;T to heal: <b>${d.hurt.done} / 5</b></div><div style="font-size:13px">Your level and energy are safe. Heal to get a shield and +10 energy.${d.hurt.by_species==='octopus'?' The ink washes off when you heal.':''}</div><button type="button" class="sea-btn" data-go="cloze" style="margin-top:8px;width:100%">Answer to heal</button></div>`:''}
       <div class="oc-box oc-energy"><div class="oc-row">
         <div class="oc-lv">${small(G().art(mine.species,mine.colour,mine.style))}Lv ${level} now</div>
         <div style="flex:1;min-width:0"><div class="sea-row"><span>\u26A1 Energy</span><span style="color:#5b41ec">${d.energy}${next?' / '+next:''}</span></div>
@@ -396,6 +415,12 @@
     art.insertAdjacentHTML('beforeend','<i class="oc-mad">\u{1F4A2}</i>'+(fierce==='windup'?'<i class="oc-charge"></i><i class="oc-grr">GRRR!</i>':''));
   }
   const pause=ms=>new Promise(r=>setTimeout(r,ms));
+  const STYLE={
+    octopus:{words:['SPLAT!','SQUIRT!','INK BOMB!!'],pow:'\u{1F4A5}',bits:['\u26AB','\u{1F311}','\u2728']},
+    shark:{words:['BONK!','WHAM!','HAMMER SMASH!!'],pow:'\u{1F4A5}',bits:['\u2B50','\u{1F4AB}','\u2728']},
+    manta:{words:['SLAP!','WHAP!','BELLY SLAM!!'],pow:'\u{1F44B}',bits:['\u{1F4A6}','\u{1F4A7}','\u2728']},
+    jellyfish:{words:['WRAP!','STING!','VENOM!!'],pow:'\u{1F49C}',bits:['\u{1F49C}','\u{1F52E}','\u2728']},
+    other:{words:['CHOMP!','CRUNCH!','SMASH!!'],pow:'\u{1F4A5}',bits:['\u2699\uFE0F','\u{1F529}','\u2728']}};
   // 三连击：从三个方向扑咬，最后一下是大招。算一次攻击
   async function pounce(t,blocked){
     const box=el(); if(!box) return;
@@ -408,20 +433,51 @@
     const go=(px,py,r,k)=>{ px=Math.max(78,Math.min(sea.clientWidth-78,px)); py=Math.max(70,Math.min(sea.clientHeight-85,py)); pet.style.transform=`translate(${Math.round(px-cx)}px,${Math.round(py-cy)}px) rotate(${r}deg) scale(${k})`; };
     const put=(cls,text,px,py)=>{ const n=document.createElement('div'); n.className=cls; n.textContent=text; n.style.left=Math.round(px)+'px'; n.style.top=Math.round(py)+'px'; sea.appendChild(n); setTimeout(()=>n.remove(),900); return n; };
     const keepIn=v=>Math.max(75,Math.min(sea.clientWidth-75,v));
-    const hits=blocked?[[0,0,0,'CLANG!']]:[[-55,-15,28,'CHOMP!'],[55,-40,-32,'CRUNCH!'],[0,-10,0,'SMASH!!']];
+    // 每种伙伴有自己的攻击动画（只是画面，规则不变）：八爪鱼喷墨、锤头鲨冲撞、魔鬼鱼拍打、水母缠住注毒；其余照旧三连咬
+    const sp=(G().data().pet||{}).species;
+    const S=STYLE[sp]||STYLE.other;
+    const base=sp==='manta'?[[-60,-5,38],[60,-5,-38],[0,-10,0]]:[[-55,-15,28],[55,-40,-32],[0,-10,0]];
+    const hits=blocked?[[0,0,0,'CLANG!']]:base.map((h,i)=>[h[0],h[1],h[2],S.words[i]]);
+    const squirtInk=async(i,last)=>{
+      const dx=x-cx, dy=y-cy, len=Math.max(1,Math.hypot(dx,dy));
+      go(cx-dx/len*16,cy-dy/len*16,0,.9); await pause(130);
+      const b=document.createElement('div'); b.className='oc-inkball'; b.style.left=cx+'px'; b.style.top=cy+'px'; b.style.setProperty('--k',last?2.4:1.4); sea.appendChild(b);
+      void b.offsetWidth; b.style.left=x+'px'; b.style.top=y+'px';
+      await pause(270); b.remove(); go(cx,cy,0,1.05);
+    };
+    const ram=async(i,last)=>{
+      const side=(x>sea.clientWidth/2?-1:1)*(i%2?-1:1);
+      go(keepIn(x+side*210),y,0,1); await pause(i?280:330);
+      go(x-side*34,y,0,last?1.4:1.15); await pause(225);
+    };
+    const wrapFoe=async(i,last)=>{
+      go(x,y-38,0,last?1.55:1.3); await pause(260);
+      const w=put('oc-wrap','',x,y); if(last){ w.style.width=w.style.height='190px'; w.style.margin='-95px'; }
+      foe.classList.add('oc-venom'); setTimeout(()=>foe.classList.remove('oc-venom'),1600);
+      await pause(225);
+    };
     for(let i=0;i<hits.length;i++){
       if(!pet.isConnected) return;
       const [ox,oy,rot,word]=hits[i], last=i===hits.length-1;
-      if(i){ go(keepIn(x-ox*1.8),y-150-(last?50:0),last?-360:-rot,last?1.25:1); await pause(last?430:250); }
-      go(x+ox,y+oy,rot,last?1.2:1);
-      await pause(225);
+      if(sp==='octopus') await squirtInk(i,last);
+      else if(sp==='shark') await ram(i,last);
+      else if(sp==='jellyfish') await wrapFoe(i,last);
+      else{
+        if(i){ go(keepIn(x-ox*1.8),y-150-(last?50:0),last?-360:-rot,last?1.25:1); await pause(last?430:250); }
+        go(x+ox,y+oy,rot,last?1.2:1);
+        await pause(225);
+      }
       G().sfx(last&&!blocked?'boom':'bite');
       sea.classList.remove('oc-quake'); void sea.offsetWidth; sea.classList.add('oc-quake');
       foe.classList.remove('oc-hit'); void foe.offsetWidth; foe.classList.add('oc-hit');
-      put('oc-pow','\u{1F4A5}',x,y).style.fontSize=(last?150:80)+'px';
+      put('oc-pow',blocked?'\u{1F4A5}':S.pow,x,y).style.fontSize=(last?150:80)+'px';
       put('oc-word',word,Math.max(95,Math.min(sea.clientWidth-95,x+ox*.6)),y-95);
       const bits=last?16:7;
-      for(let k=0;k<bits;k++){ const b=put('oc-bit',['\u2699\uFE0F','\u{1F529}','\u2728'][k%3],x,y), a=k/bits*Math.PI*2+i; b.style.setProperty('--x',Math.round(Math.cos(a)*(last?150:85))+'px'); b.style.setProperty('--y',Math.round(Math.sin(a)*(last?130:75))+'px'); }
+      for(let k=0;k<bits;k++){ const b=put('oc-bit',S.bits[k%3],x,y), a=k/bits*Math.PI*2+i; b.style.setProperty('--x',Math.round(Math.cos(a)*(last?150:85))+'px'); b.style.setProperty('--y',Math.round(Math.sin(a)*(last?130:75))+'px'); }
+      if(sp==='octopus'){
+        const sp2=put('oc-splat','',x+(i-1)*18,y+(i-1)*10); sp2.style.width=sp2.style.height=(last?130:i?95:70)+'px';
+        if(last&&!blocked){ const art=foe.querySelector('.oc-art'); if(art&&!art.querySelector('.oc-ink')) art.insertAdjacentHTML('beforeend',INK); }
+      }
       if(last&&!blocked) put('oc-flash','',0,0).style.cssText='';
       await pause(last?330:260);
     }
