@@ -1009,7 +1009,7 @@ let todayProgress={cloze_done:0,synthesis_done:0,weak_cloze:'',weak_synthesis:''
 //   上限  DAILY_CAP  = 10 → 防滥用的天花板，到了模块卡片变灰
 // 试用生两者都是 2（试用题库共 6 篇分 3 天，没有多练的余地）
 const DAILY_GOAL=2;
-const STUDENT_DAILY_CAP=6;
+const STUDENT_DAILY_CAP=3;
 const TRIAL_DAILY_CAP=2;
 function isTrialUser(){ return currentUser?.role==='tester'||currentUser?.role==='test'; }
 function getDailyGoals(){ return{cloze:DAILY_GOAL, synthesis:DAILY_GOAL*ST_PER_SESSION}; }
