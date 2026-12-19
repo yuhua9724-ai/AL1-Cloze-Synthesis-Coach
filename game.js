@@ -192,7 +192,7 @@
     if(user!==lastUser){last=null;lastUser=user;render();}
     try{
       let d=null;
-      try{ d=await sbFetch('rpc/ocean_state',{method:'POST',body:{}}); if(d) d.ocean=true; }
+      try{ try{ d=await sbFetch('rpc/ocean_state_v2',{method:'POST',body:{}}); }catch(e2){ d=await sbFetch('rpc/ocean_state',{method:'POST',body:{}}); } if(d) d.ocean=true; }
       catch(e){ console.warn('ocean not ready',e); d=await sbFetch('rpc/my_game',{method:'POST',body:{}}); }
       if(!currentUser||currentUser.id!==user||!d)return null;
       if(last){

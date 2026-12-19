@@ -9,7 +9,7 @@
 
   const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Speed Charge','dash'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible','vanish'],manta:['Belly Flip','flip']};
   const FRAMES=[['d',-1],['a',-1],['b',-1],['c',1],['b',1],['a',1],['d',1]];
-  const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53]];
+  const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53],[36,22]];
   let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], repairOpen=false, fierce=null, demo=null, talk=null, talkTimer=0;
 
   const css=`
@@ -207,7 +207,16 @@
       return `<svg class="oc-ink" aria-hidden="true" viewBox="0 0 100 64" preserveAspectRatio="xMidYMid meet" style="left:${box[0]}%;top:${box[1]}%;width:${box[2]}%;height:${box[3]}%">${g}</svg>`; };
   })();
   const ink=inkSvg;
-  const woundMark=p=>(p.hurt_by||p.hurtBy)==='octopus'?ink(p.species):BITE;
+  // 假同学没人帮它们答题，永远不会恢复：身上画满伤口（多个缺口、创可贴，被喷墨的再加溅墨）
+  const biteAt=(x,y,r,w)=>BITE.replace('class="oc-bite"',`class="oc-bite" style="left:${x}%;top:${y}%;width:${w}px;height:${Math.round(w*.8)}px;margin:-8px 0 0 -10px;rotate:${r}deg"`);
+  const manyWounds=p=>{
+    const b=INKBOX[p.species]||[6,4,88,92], at=(fx,fy)=>[Math.round(b[0]+b[2]*fx),Math.round(b[1]+b[3]*fy)];
+    const spots=[[.2,.3,-20,20],[.72,.22,25,18],[.45,.62,5,22],[.82,.68,-30,16],[.12,.7,15,16]];
+    const inked=(p.hurt_by||p.hurtBy)==='octopus';
+    return (inked?ink(p.species):'')+spots.slice(0,inked?3:5).map(o=>{ const q=at(o[0],o[1]); return biteAt(q[0],q[1],o[2],o[3]); }).join('')
+      +'<i class="oc-badge" style="right:auto;left:2px;bottom:auto;top:0">\u{1FA79}</i><i class="oc-badge" style="right:30%;bottom:30%">\u{1FA79}</i>';
+  };
+  const woundMark=p=>p.bot?manyWounds(p):(p.hurt_by||p.hurtBy)==='octopus'?ink(p.species):BITE;
 
   function picture(p){
     if(p.species==='manta') return `<img alt="Manta ray" data-manta="${p.colour}" src="ocean/manta-${p.colour}-d.png">`;
@@ -288,13 +297,14 @@
     if(lv(p.energy)<3) return {info:esc(p.name)+' is a new player and is protected.',btn:'Protected',off:true};
     if(lv(d.energy)<3) return {info:'Reach Level 3 before you bite classmates.',btn:'Level 3 needed',off:true};
     if(hurt) return {info:'Heal your buddy first.',btn:'Heal first',off:true};
-    if(p.hurt||p.bitten_today) return {info:esc(p.name)+' was already bitten. Pick another one.',btn:'Already bitten',off:true};
+    if(p.bot&&p.bitten_today) return {info:'You already bit '+esc(p.name)+' today. Try another one.',btn:'Bitten today',off:true};
+    if(!p.bot&&(p.hurt||p.bitten_today)) return {info:esc(p.name)+' was already bitten. Pick another one.',btn:'Already bitten',off:true};
     return cards>0?{info:'Target: '+esc(p.name)+(p.shield?' (has a shield).':'.'),btn:'Bite '+esc(p.name)}:{info:'Get 4 of 5 in S&T to earn an attack card.',btn:'No attack cards',off:true};
   }
 
   function logText(l){
     const who=l.mine?'You':esc(l.who);
-    if(l.target==='pet'){
+    if(l.target==='pet'||/^bot/.test(l.target||'')){
       const v=l.me_bitten?'you':esc(l.victim);
       return l.blocked?`\u{1F6E1}\uFE0F ${v==='you'?'Your':v+'\u2019s'} shield blocked ${l.mine?'your':who+'\u2019s'} bite`:`\u{1F988} ${who} bit ${v}`;
     }
@@ -330,7 +340,7 @@
         <button type="button" class="sea-mute oc-sound" data-act="sound" aria-label="${G().muted()?'Turn sound on':'Turn sound off'}">${G().muted()?'\u{1F507}':'\u{1F50A}'}</button>
         <button type="button" class="oc-log" data-act="log">\u{1F4DC} Battle Log</button>
         ${titan(d)}
-        ${(d.others||[]).slice(0,6).map((p,i)=>petButton(p,false,SLOTS[i])).join('')}
+        ${(d.others||[]).slice(0,7).map((p,i)=>petButton(p,false,SLOTS[i])).join('')}
         ${petButton(mine,true)}
         ${skill?`<button type="button" class="oc-skill" data-act="skill">\u2728 ${skill[0]}</button>`:''}
         ${robot('mini',d)}${robot('x',d)}
@@ -675,7 +685,7 @@
     if(busy||!target) return;
     hush(); busy=true; fierce='windup'; draw(); G().sfx('roar');
     const windup=pause(1400);
-    const t=target, npc=t==='mini'||t==='x'||t==='titan';
+    const t=target, npc=t==='mini'||t==='x'||t==='titan'||/^bot\d+$/.test(t);
     try{
       const r=await sbFetch('rpc/ocean_attack',{method:'POST',body:{p_target:npc?t:'pet',p_victim:npc?null:t}});
       await windup;
@@ -683,7 +693,8 @@
       fierce=null;
       if(!r||!r.ok){ G().toast((r&&r.msg)||'That did not work. Please try again.','soft'); await G().refresh(); }
       else{
-        G().set(r.state);
+        let st=r.state; try{ const v=await sbFetch('rpc/ocean_state_v2',{method:'POST',body:{}}); if(v&&v.others) st=v; }catch(e){}
+        G().set(st);
         chomp=r.blocked?'\u{1F6E1}\uFE0F Blocked by a shield!':r.defeated?'Titan defeated! +15 energy':sneaky===true?'Sneak hit! +5 energy':'Chomp! +5 energy';
         if(npc) broke=t;
         if(r.blocked) G().play('soft'); else if(r.defeated) setTimeout(()=>G().play('energy'),600);
