@@ -473,7 +473,7 @@
     const squirtInk=async(i,last)=>{
       const dx=x-cx, dy=y-cy, len=Math.max(1,Math.hypot(dx,dy));
       go(cx-dx/len*16,cy-dy/len*16,0,.9); await pause(130);
-      const jet=document.createElement('div'); jet.className='oc-jet'; jet.style.left=cx+'px'; jet.style.top=(cy-(last?20:12))+'px'; jet.style.width=Math.round(len)+'px'; jet.style.height=(last?40:24)+'px'; jet.style.rotate=Math.atan2(dy,dx)+'rad'; sea.appendChild(jet);
+      const jet=document.createElement('div'); jet.className='oc-jet'; const off=Math.min(44,len*.4), jx=cx+dx/len*off, jy=cy+dy/len*off; jet.style.left=jx+'px'; jet.style.top=(jy-(last?20:12))+'px'; jet.style.width=Math.round(len-off)+'px'; jet.style.height=(last?40:24)+'px'; jet.style.rotate=Math.atan2(dy,dx)+'rad'; sea.appendChild(jet);
       G().sfx('bite');
       await pause(300); jet.remove(); go(cx,cy,0,1.05);
     };
