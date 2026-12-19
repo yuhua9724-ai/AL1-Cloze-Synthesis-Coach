@@ -336,7 +336,7 @@
         ${robot('mini',d)}${robot('x',d)}
         ${chomp?`<div class="oc-chomp" role="status">${chomp}</div>`:''}
       </div>
-      ${d.hurt?`<div class="oc-box oc-hurt"><b>${d.hurt.by_species==='octopus'?'Yuck! '+esc(d.hurt.by)+' squirted ink on you.':'Ouch! '+esc(d.hurt.by)+' bit you.'}</b><div>Get 5 right in Cloze or S&amp;T to heal: <b>${d.hurt.done} / 5</b></div><div style="font-size:13px">Your level and energy are safe. Heal to get a shield and +10 energy.${d.hurt.by_species==='octopus'?' The ink washes off when you heal.':''}</div><button type="button" class="sea-btn" data-go="cloze" style="margin-top:8px;width:100%">Answer to heal</button></div>`:''}
+      ${d.hurt?`<div class="oc-box oc-hurt"><b>${d.hurt.by_species==='octopus'?'Yuck! '+esc(d.hurt.by)+' squirted ink on you.':'Ouch! '+esc(d.hurt.by)+' bit you.'}</b><div>Get 5 right in Cloze or S&amp;T to heal: <b>${d.hurt.done} / 5</b></div><div style="font-size:13px">Your level and energy are safe. Heal to get a shield and +10 energy.${d.hurt.by_species==='octopus'?' The ink washes off when you heal.':''}</div><div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="sea-btn sea-breathe" data-go="cloze" style="flex:1">\u26A1 Heal with Cloze</button><button type="button" class="sea-btn" data-go="synthesis" style="flex:1">\u26A1 Heal with S&amp;T</button></div></div>`:''}
       <div class="oc-box oc-energy"><div class="oc-row">
         <div class="oc-lv">${small(G().art(mine.species,mine.colour,mine.style))}Lv ${level} now</div>
         <div style="flex:1;min-width:0"><div class="sea-row"><span>\u26A1 Energy</span><span style="color:#5b41ec">${d.energy}${next?' / '+next:''}</span></div>

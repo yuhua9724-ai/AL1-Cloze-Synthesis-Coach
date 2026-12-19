@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v1.0.100';
+const CACHE_VERSION = 'v1.0.101';
 const CACHE_NAME = 'al1-cloze-' + CACHE_VERSION;
 
 self.addEventListener('install', e => {
