@@ -216,11 +216,11 @@
   // 假同学没人帮它们答题，永远不会恢复：身上画满伤口（多个缺口、创可贴，被喷墨的再加溅墨）
   const biteAt=(x,y,r,w)=>BITE.replace('class="oc-bite"',`class="oc-bite" style="left:${x}%;top:${y}%;width:${w}px;height:${Math.round(w*.8)}px;margin:-8px 0 0 -10px;rotate:${r}deg"`);
   const manyWounds=p=>{
-    const b=INKBOX[p.species]||[6,4,88,92], at=(fx,fy)=>[Math.round(b[0]+b[2]*fx),Math.round(b[1]+b[3]*fy)];
-    const spots=[[.2,.3,-20,20],[.72,.22,25,18],[.45,.62,5,22],[.82,.68,-30,16],[.12,.7,15,16]];
     const inked=(p.hurt_by||p.hurtBy)==='octopus';
-    return (inked&&!INKIMG[p.species]?ink(p.species):'')+spots.slice(0,inked?3:5).map(o=>{ const q=at(o[0],o[1]); return biteAt(q[0],q[1],o[2],o[3]); }).join('')
-      +'<i class="oc-badge" style="right:auto;left:2px;bottom:auto;top:0">\u{1FA79}</i><i class="oc-badge" style="right:30%;bottom:30%">\u{1FA79}</i>';
+    if(inked&&INKIMG[p.species]) return '';   // 墨渍原画层里已经带了创可贴和抓痕，不再叠加缺口和贴纸
+    const b=INKBOX[p.species]||[6,4,88,92], at=(fx,fy)=>[Math.round(b[0]+b[2]*fx),Math.round(b[1]+b[3]*fy)];
+    const dy=p.species==='octopus'||p.species==='jellyfish'?.14:0, spots=[[.14,.78+dy,-20,13],[.86,.74+dy,25,12],[.5,.92,5,12]];   // 缺口放在身体下半部，避开脸
+    return (inked?ink(p.species):'')+spots.slice(0,inked?2:3).map(o=>{ const q=at(o[0],o[1]); return biteAt(q[0],q[1],o[2],o[3]); }).join('');
   };
   const woundMark=p=>p.bot?manyWounds(p):(p.hurt_by||p.hurtBy)==='octopus'?(INKIMG[p.species]?'':ink(p.species)):BITE;
 
