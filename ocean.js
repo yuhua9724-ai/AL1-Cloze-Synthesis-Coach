@@ -213,21 +213,38 @@
   const inkImg=(sp,st)=>{ const b=INKIMG[sp]; return b?`<image class="oc-inkimg" href="ocean/ink-${sp}-${inkStyle(sp,st)}.png" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" preserveAspectRatio="none" style="pointer-events:none"></image>`:''; };
   const withInk=(h,sp,st)=>{ const im=inkImg(sp,st), i=h.lastIndexOf('</svg>'); return (im&&i>0)?h.slice(0,i)+im+h.slice(i):h; };
   const octoHurt=p=>!!p.hurt&&(p.hurt_by||p.hurtBy)==='octopus';
-  // 假同学没人帮它们答题，永远不会恢复：身上画满伤口（多个缺口、创可贴，被喷墨的再加溅墨）
-  const biteAt=(x,y,r,w)=>BITE.replace('class="oc-bite"',`class="oc-bite" style="left:${x}%;top:${y}%;width:${w}px;height:${Math.round(w*.8)}px;margin:-8px 0 0 -10px;rotate:${r}deg"`);
-  const manyWounds=p=>{
-    const inked=(p.hurt_by||p.hurtBy)==='octopus';
-    if(inked&&INKIMG[p.species]) return '';   // 墨渍原画层里已经带了创可贴和抓痕，不再叠加缺口和贴纸
-    const b=INKBOX[p.species]||[6,4,88,92], at=(fx,fy)=>[Math.round(b[0]+b[2]*fx),Math.round(b[1]+b[3]*fy)];
-    const dy=p.species==='octopus'||p.species==='jellyfish'?.14:0, spots=[[.14,.78+dy,-20,13],[.86,.74+dy,25,12],[.5,.92,5,12]];   // 缺口放在身体下半部，避开脸
-    return (inked?ink(p.species):'')+spots.slice(0,inked?2:3).map(o=>{ const q=at(o[0],o[1]); return biteAt(q[0],q[1],o[2],o[3]); }).join('');
+  // 被咬：真的从动物身上咬掉一块（沿轮廓挖出带齿的缺口，露出背景），不再贴一个浮在外面的图标
+  // 缺口位置按每种生物每种头型预先算在轮廓边缘上；假同学没人帮它们答题，永远不会恢复，身上有3个缺口
+  const BITEPTS={"fish-0":[[67.1,66.0,80],[46.0,62.5,125],[57.6,12.5,-100]],"shark-0":[[109.9,169.6,100],[64.3,4.0,-125],[209.5,129.1,25]],"shark-1":[[109.8,169.7,100],[64.3,4.5,-125],[209.5,129.3,25]],"shark-2":[[109.8,169.7,100],[64.3,4.5,-125],[209.5,129.2,25]],"octopus-0":[[95.5,28.9,-40],[24.6,29.2,-140],[107.7,71.5,15]],"octopus-1":[[89.7,37.8,-40],[30.4,38.1,-140],[108.4,75.7,15]],"octopus-2":[[98.0,25.5,-40],[22.1,25.9,-140],[107.4,70.2,15]],"jellyfish-0":[[95.9,29.9,-40],[24.1,30.3,-140]],"jellyfish-1":[[91.2,37.0,-40],[28.4,37.3,-140]],"reefshark-0":[[84.7,71.9,80],[67.8,65.7,125],[83.2,31.7,-80]]};
+  let bmUid=0;
+  const hashOf=v=>[...String(v||'')].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
+  const biteCircles=(x,y,ang,r)=>{ const a=ang*Math.PI/180, ix=-Math.cos(a), iy=-Math.sin(a), tx=-iy, ty=ix, cx=x+ix*r*.3, cy=y+iy*r*.3;
+    return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r*.72).toFixed(1)}"/><circle cx="${(cx+tx*r*.78).toFixed(1)}" cy="${(cy+ty*r*.78).toFixed(1)}" r="${(r*.42).toFixed(1)}"/><circle cx="${(cx-tx*r*.78).toFixed(1)}" cy="${(cy-ty*r*.78).toFixed(1)}" r="${(r*.42).toFixed(1)}"/>`; };
+  const withBites=(h,p,n)=>{
+    const sp=p.species, key=sp+'-'+inkStyle(sp,p.style), pts=BITEPTS[key], vb=INKIMG[sp];
+    if(!pts||!vb) return h;
+    const k=n>=pts.length?pts:[pts[hashOf(p.id)%pts.length]], r=Math.max(vb[2],vb[3])*.1, id='oc-bm'+(++bmUid);
+    const open=h.indexOf('>')+1, close=h.lastIndexOf('</svg>'); if(open<=0||close<=open) return h;
+    const m=`<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}"><rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#fff"/><g fill="#000">${k.map(q=>biteCircles(q[0],q[1],q[2],r)).join('')}</g></mask></defs>`;
+    return h.slice(0,open)+m+`<g mask="url(#${id})">`+h.slice(open,close)+'</g></svg>';
   };
-  const woundMark=p=>p.bot?manyWounds(p):(p.hurt_by||p.hurtBy)==='octopus'?(INKIMG[p.species]?'':ink(p.species)):BITE;
+  // 魔鬼鱼是一张图片，用遮罩挖缺口
+  const MANTASPOTS=[[24,60],[78,52],[52,24]];
+  const mantaBites=(h,p,n)=>{
+    const k=n>=3?MANTASPOTS:[MANTASPOTS[hashOf(p.id)%3]];
+    const g=k.map(q=>`radial-gradient(circle at ${q[0]}% ${q[1]}%,transparent 0 8%,#000 8.6%)`).join(',');
+    return h.replace('<img ',`<img style="-webkit-mask-image:${g};mask-image:${g};-webkit-mask-composite:source-in;mask-composite:intersect" `);
+  };
+  const woundMark=p=>(p.hurt_by||p.hurtBy)==='octopus'&&p.species==='manta'?ink(p.species):'';
 
   function picture(p){
-    if(p.species==='manta') return `<img alt="Manta ray" data-manta="${p.colour}" src="ocean/manta-${p.colour}-d.png">`;
-    const h=G().art(p.species,p.colour,p.style);
-    return octoHurt(p)?withInk(h,p.species,p.style):h;
+    let h;
+    if(p.species==='manta') h=`<img alt="Manta ray" data-manta="${p.colour}" src="ocean/manta-${p.colour}-d.png">`;
+    else h=G().art(p.species,p.colour,p.style);
+    if(!p.hurt) return h;
+    if(octoHurt(p)&&p.species!=='manta') return withInk(h,p.species,p.style);   // 被八爪鱼喷：原画墨渍（已带创可贴和抓痕）
+    if(octoHurt(p)) return h;
+    return p.species==='manta'?mantaBites(h,p,p.bot?3:1):withBites(h,p,p.bot?3:1);
   }
   function lv(e){ return G().levelOf(e); }
 
