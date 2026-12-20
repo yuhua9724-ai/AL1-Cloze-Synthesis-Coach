@@ -10,7 +10,7 @@
   const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Shark Patrol','patrol'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible Sneak Attack','vanish'],manta:['Belly Flip','flip']};
   const FRAMES=[['d',-1],['a',-1],['b',-1],['c',1],['b',1],['a',1],['d',1]];
   const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53],[36,22]];
-  let view=0, target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], repairOpen=false, fierce=null, demo=null, talk=null, talkTimer=0;
+  let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], repairOpen=false, fierce=null, demo=null, talk=null, talkTimer=0;
 
   const css=`
   .oc{position:fixed;inset:0;z-index:390;background:#f6f5fc;overflow-y:auto;color:#211747;font-family:'Outfit',sans-serif}
@@ -27,13 +27,6 @@
   @keyframes ocPeek{0%,58%{transform:translateY(46px)}64%,80%{transform:translateY(0)}86%,100%{transform:translateY(46px)}}
   @keyframes ocEye{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
   .oc-world{position:absolute;inset:0;transition:transform .9s ease,opacity .9s;transform-origin:50% 100%}
-  .oc-sea[data-view="1"]{background-size:auto 165%;background-position:center bottom}
-  .oc-sea[data-view="1"] .oc-world{transform:scale(1.2);transform-origin:50% 60%}
-  .oc-sea[data-view="2"]{background-size:auto 165%;background-position:center top}
-  .oc-sea[data-view="2"] .oc-world{transform:scale(.8);transform-origin:50% 40%}
-  .oc-sea[data-view="2"]::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 55%),repeating-linear-gradient(105deg,rgba(255,255,255,.14) 0 22px,rgba(255,255,255,0) 22px 70px)}
-  .oc-sea[data-view="1"]::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,rgba(0,30,80,.35),rgba(0,30,80,0) 60%)}
-  .oc-viewbtn{position:absolute;left:8px;top:54px;z-index:5;border:0;border-radius:99px;background:rgba(255,255,255,.9);color:#211747;font:700 12px 'Outfit',sans-serif;padding:7px 10px;cursor:pointer;box-shadow:0 2px 6px rgba(10,50,110,.3)}
   .oc-pet{position:absolute;width:28%;display:flex;flex-direction:column;align-items:center;gap:2px;border:3px solid transparent;border-radius:16px;background:none;padding:2px;cursor:pointer;font-family:'Outfit',sans-serif}
   .oc-pet.on{border-color:#e0245e;background:rgba(255,255,255,.18)}
   .oc-me{left:29%;top:44%;width:42%;z-index:1}
@@ -460,8 +453,7 @@
     const noCards=d.cards<1;
     box.innerHTML=`<div class="oc-in">
       <div class="oc-head"><button type="button" data-act="close">\u2039 Practice</button><b>My Ocean</b><button type="button" data-act="help" aria-label="How to play">? Help</button><span class="oc-cards">Attack cards: ${d.cards}</span></div>
-      <div class="oc-sea" data-view="${view}">
-        <button type="button" class="oc-viewbtn" data-act="view" aria-label="Change camera view">\u{1F3A5} ${['Side view','Seabed view','Surface view'][view]}</button>
+      <div class="oc-sea">
         <button type="button" class="sea-mute oc-sound" data-act="sound" aria-label="${G().muted()?'Turn sound on':'Turn sound off'}">${G().muted()?'\u{1F507}':'\u{1F50A}'}</button>
         <button type="button" class="oc-log" data-act="log">\u{1F4DC} Battle Log</button>
         <button type="button" class="oc-dmbtn" data-act="dm" aria-label="${dmOff?'Show live comments':'Hide live comments'}">${dmOff?'\u{1F4AC}\u2715':'\u{1F4AC}'}</button>
@@ -493,9 +485,8 @@
       if(a==='close') return close();
       if(a==='noteskip'){ noteFor=null; return draw(); }
       if(a==='dm'){ dmOff=!dmOff; try{ localStorage.setItem('oc-dm-off',dmOff?'1':'0'); }catch(e){} if(!dmOff){ dmItems.length=0; dmSeen.clear(); dmFirst=true; } return draw(); }
-      if(a==='attack'){ if(view){ view=0; draw(); } if(!target){ G().toast('Choose your target first: tap a classmate or a Roby in the sea.','soft'); return; } return (mine.species==='jellyfish'&&isClassmate(target))?startSneak():attack(); }
-      if(a==='view'){ view=(view+1)%3; return draw(); }
-      if(a==='skill'){ if(view){ view=0; draw(); } return useSkill(); }
+      if(a==='attack'){ if(!target){ G().toast('Choose your target first: tap a classmate or a Roby in the sea.','soft'); return; } return (mine.species==='jellyfish'&&isClassmate(target))?startSneak():attack(); }
+      if(a==='skill') return useSkill();
       if(a==='help') return startTour();
       if(a==='repair'){ repairOpen=!repairOpen; draw(); return; }
       if(a==='sound') return window.Game.toggleMute();
@@ -908,7 +899,7 @@
     box.className='oc'; box.id='ocean'; box.setAttribute('role','dialog'); box.setAttribute('aria-label','My Ocean');
     document.body.appendChild(box);
     G().ambient(true);
-    view=0; target=null; panel=null; repairOpen=false; chomp=''; broke=null; fierce=null; clearSneak(); noteFor=null; dmSeen.clear(); dmItems.length=0; dmFirst=true;
+    target=null; panel=null; repairOpen=false; chomp=''; broke=null; fierce=null; clearSneak(); noteFor=null; dmSeen.clear(); dmItems.length=0; dmFirst=true;
     draw();
     await G().refresh(true); draw();
     const d=G().data(); if(el()&&d&&d.pet&&!seen()){ if((d.energy||0)>0||await seenOnAccount()){ try{ localStorage.setItem(seenKey(),'1'); }catch(e){} } else if(el()) startTour(); }
