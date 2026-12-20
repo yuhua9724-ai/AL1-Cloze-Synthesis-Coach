@@ -185,12 +185,37 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 .wrong-retry-feedback{font-size:13px;margin-bottom:8px;min-height:18px;}
 .wrong-retry-feedback.correct{color:#16a34a;font-weight:600;}
 .wrong-retry-feedback.wrong{color:#e05a5a;font-weight:600;}
-.rank-row{display:flex;align-items:center;gap:12px;background:linear-gradient(160deg,#fdfefb 0%,var(--dark2) 100%);border:1px solid rgba(91,65,236,0.15);border-radius:10px;padding:12px 14px;margin-bottom:8px;}
-.rank-row.me{border-color:var(--gold);background:rgba(91,65,236,0.06);}
-.rank-medal{font-size:18px;width:26px;text-align:center;}
-.rank-name{flex:1;font-size:14px;font-weight:600;color:var(--text);}
-.rank-score{font-size:14px;font-weight:700;color:var(--gold);}
-.rank-score span{font-size:11px;font-weight:400;color:var(--text-dim);}
+.rank-row{display:flex;align-items:center;gap:14px;background:linear-gradient(160deg,#fdfefb 0%,var(--dark2) 100%);border:1px solid rgba(91,65,236,0.15);border-radius:16px;padding:14px 18px;margin-bottom:10px;}
+.rank-row.me{border:2px solid var(--gold);background:rgba(91,65,236,0.06);}
+.rank-row.top{padding:18px 20px;}
+.rank-row.top1{background:linear-gradient(160deg,#fffbea 0%,#fff3c4 100%);border-color:#f0c94d;}
+.rank-row.top2{background:linear-gradient(160deg,#fafbfd 0%,#e9edf4 100%);border-color:#c5ccd8;}
+.rank-row.top3{background:linear-gradient(160deg,#fff8f2 0%,#fbe3d0 100%);border-color:#e3b48d;}
+.rank-row.me.top{border:2px solid var(--gold);}
+.rank-medal{font-size:30px;width:44px;text-align:center;flex:none;font-weight:700;color:var(--text-dim);}
+.rank-pet{flex:none;width:76px;height:60px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#bfeaff 0%,#7fd0f5 100%);border-radius:14px;padding:4px;overflow:hidden;}
+.rank-row.top .rank-pet{width:104px;height:78px;}
+.rank-pet svg,.rank-pet img{width:100%;height:100%;object-fit:contain;display:block;}
+.rank-pet.none{background:#eef0f7;color:#b3b6cc;font-size:26px;font-weight:700;}
+.rank-info{flex:1;min-width:0;}
+.rank-name{font-size:19px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rank-row.top .rank-name{font-size:22px;}
+.rank-sub{display:flex;align-items:center;gap:8px;margin-top:5px;min-width:0;}
+.rank-lv{flex:none;background:var(--gold);color:#fff;font-size:13px;font-weight:800;border-radius:99px;padding:2px 10px;}
+.rank-petname{font-size:14px;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rank-score{flex:none;font-size:26px;font-weight:800;color:var(--gold);}
+.rank-row.top .rank-score{font-size:30px;}
+.rank-score span{font-size:13px;font-weight:500;color:var(--text-dim);}
+#panel-ranks.app-body-stacked{max-width:860px;}
+@media (max-width:600px){
+  .rank-row{gap:10px;padding:12px;}
+  .rank-row.top{padding:14px;}
+  .rank-medal{font-size:24px;width:32px;}
+  .rank-pet{width:60px;height:48px;}
+  .rank-row.top .rank-pet{width:76px;height:58px;}
+  .rank-name,.rank-row.top .rank-name{font-size:17px;}
+  .rank-score,.rank-row.top .rank-score{font-size:21px;}
+}
 .wrong-card-footer{display:flex;justify-content:space-between;align-items:center;}
 .wrong-streak{font-size:11px;color:var(--text-dim);}
 .wrong-streak b{color:var(--gold);}
@@ -629,8 +654,8 @@ mark.hint-mark{background:#fde68a;color:var(--text);padding:1px 4px;border-radiu
 
   <!-- RANKS TAB -->
   <div id="panel-ranks" style="display:none;" class="app-body-stacked">
-    <h2 style="color:var(--gold);font-size:20px;font-weight:700;margin-bottom:6px;">🏆 Rankings</h2>
-    <div style="font-size:12px;color:var(--text-dim);margin-bottom:18px;line-height:1.6;">Each correct Comprehension Cloze blank = 1 point<br>Each correct S&amp;T answer = 2 points</div>
+    <h2 style="color:var(--gold);font-size:28px;font-weight:800;margin-bottom:8px;">🏆 Rankings</h2>
+    <div style="font-size:15px;color:var(--text-dim);margin-bottom:22px;line-height:1.7;">Each correct Comprehension Cloze blank = 1 point<br>Each correct S&amp;T answer = 2 points</div>
     <div id="ranks-content">Loading…</div>
   </div>
 
@@ -1880,34 +1905,61 @@ function calcScore(clozeCorrect, stCorrect) {
 
 async function loadRanksPage(){
   const el=document.getElementById('ranks-content');
-  el.innerHTML='<p style="color:var(--text-dim);font-size:13px;">Loading…</p>';
+  el.innerHTML='<p style="color:var(--text-dim);font-size:15px;">Loading…</p>';
   try{
-    const lbRows = await sbFetch('rpc/leaderboard', {method:'POST', body:{}}) || [];
+    // 宠物和等级来自 leaderboard_pets；这个接口读不到时，榜单照常显示，只是没有宠物图
+    const [lbRows, petRows] = await Promise.all([
+      sbFetch('rpc/leaderboard', {method:'POST', body:{}}),
+      sbFetch('rpc/leaderboard_pets', {method:'POST', body:{}}).catch(()=>null)
+    ]);
+    const rows = lbRows || [];
+    const petMap={};
+    (petRows||[]).forEach(p=>{ petMap[p.user_id]=p; });
     const displayMap={};
-    lbRows.forEach(r=>{ displayMap[r.user_id]=r.display||'Student'; });
-    const ranked = lbRows
+    rows.forEach(r=>{ displayMap[r.user_id]=r.display||'Student'; });
+    const ranked = rows
       .map(r=>({username:r.user_id, display:r.display||'Student', score:calcScore(r.cloze_correct, r.st_correct)}))
       .sort((a,b)=>b.score-a.score);
-    if(ranked.length===0){el.innerHTML='<p style="color:var(--text-dim);font-size:13px;">No rankings yet. Start practising!</p>';return;}
+    if(ranked.length===0){el.innerHTML='<p style="color:var(--text-dim);font-size:15px;">No rankings yet. Start practising!</p>';return;}
     const medals=['🥇','🥈','🥉'];
+    const kit=(window.Game&&Game.kit)||null;
+    const petBox=p=>{
+      if(p&&p.species&&kit&&window.PET_META&&PET_META[p.species]){
+        return `<span class="rank-pet">${kit.art(p.species,p.colour,p.style)}</span>`;
+      }
+      return '<span class="rank-pet none" title="No buddy yet">?</span>';
+    };
+    const subLine=p=>{
+      if(!(p&&p.species&&kit&&window.PET_META&&PET_META[p.species])) return '<span class="rank-petname">No buddy yet</span>';
+      const lvl=kit.levelOf(Number(p.energy)||0);
+      const sp=p.species==='shark'?'Hammerhead':PET_META[p.species].name;
+      const nick=(p.nickname||'').trim();
+      return `<span class="rank-lv">Lv ${lvl}</span><span class="rank-petname">${nick?stEscapeHtml(nick)+' · ':''}${stEscapeHtml(sp)}</span>`;
+    };
     // 只列前 20 名。排在 20 名外的学生，在下面单独给一行看自己的名次。
     const TOP_N=20;
     const myRank=ranked.findIndex(r=>r.username===currentUser.id)+1;
     const rowHtml=(r,i)=>{
       const isMe=r.username===currentUser.id;
-      return `<div class="rank-row${isMe?' me':''}">
+      const pet=petMap[r.username];
+      const top=i<3?` top top${i+1}`:'';
+      return `<div class="rank-row${isMe?' me':''}${top}">
         <span class="rank-medal">${medals[i]||(i+1)}</span>
-        <span class="rank-name">${displayMap[r.username]||r.username}${isMe?' (you)':''}</span>
+        ${petBox(pet)}
+        <span class="rank-info">
+          <div class="rank-name">${stEscapeHtml(displayMap[r.username]||r.username)}${isMe?' (you)':''}</div>
+          <div class="rank-sub">${subLine(pet)}</div>
+        </span>
         <span class="rank-score">${r.score}<span> pts</span></span>
       </div>`;
     };
     let html=ranked.slice(0,TOP_N).map((r,i)=>rowHtml(r,i)).join('');
     if(myRank>TOP_N){
       const me=ranked[myRank-1];
-      html+=`<div style="text-align:center;font-size:12px;color:var(--text-dim);margin:10px 0 6px;">⋯</div>`+rowHtml(me,myRank-1);
+      html+=`<div style="text-align:center;font-size:14px;color:var(--text-dim);margin:12px 0 8px;">⋯</div>`+rowHtml(me,myRank-1);
     }
     el.innerHTML=html;
-  }catch(e){el.innerHTML='<p style="color:var(--red);font-size:13px;">Error loading rankings.</p>';}
+  }catch(e){el.innerHTML='<p style="color:var(--red);font-size:15px;">Error loading rankings.</p>';}
 }
 
 function generateReferralCode(existingRows){
