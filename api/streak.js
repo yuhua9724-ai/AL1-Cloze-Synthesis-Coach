@@ -80,11 +80,11 @@ async function dayStatus(userId, dateStr, limit) {
 }
 
 // ── 每天要做多少：看身份，不看账号上的 daily_limit ──────────────
-// 试用生 2 篇 + 2 组，其余一律 10 篇 + 10 组。
+// 试用生 2 篇 + 2 组，学生 3 篇 + 3 组（和 app 里 STUDENT_DAILY_CAP / TRIAL_DAILY_CAP 一致）。
 async function limitFor(userId) {
   const rows = await db(`profiles?id=eq.${userId}&select=role`);
   const role = (rows && rows[0] && rows[0].role) || 'student';
-  return (role === 'tester' || role === 'test') ? 2 : 10;
+  return (role === 'tester' || role === 'test') ? 2 : 3;
 }
 
 // ── 补签：把某一天的叉补回来 ──────────────────────────────────
