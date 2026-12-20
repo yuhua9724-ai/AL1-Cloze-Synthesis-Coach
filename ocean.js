@@ -389,10 +389,11 @@
     }
     const els={}; box.querySelectorAll('.oc-world .oc-pet[data-pet]:not(.oc-me)').forEach(b=>{ if(!/^(mini|x|titan)$/.test(b.dataset.pet)) els[b.dataset.pet]=b; });
     const ids=Object.keys(els), SHARKS=/^(shark|reefshark)$/;
-    const routeOf=id=>{
+    const routeOf=(id,wide)=>{
       const b=els[id], L=b.offsetLeft, T=b.offsetTop, w=b.offsetWidth, ht=b.offsetHeight;
       let h=hashId(id); const rnd=()=>{ h=(h*1664525+1013904223)>>>0; return h/4294967296; };
-      const minX=-Math.min(L-4,W*.3), maxX=Math.min(W-w-L-4,W*.3), minY=-Math.min(T-40,H*.18), maxY=Math.min(H-ht-T-4,H*.18);
+      const fx=wide?.3:.1, fy=wide?.18:.07;
+      const minX=-Math.min(L-4,W*fx), maxX=Math.min(W-w-L-4,W*fx), minY=-Math.min(T-40,H*fy), maxY=Math.min(H-ht-T-4,H*fy);
       const pts=[[0,0]]; for(let i=0;i<4;i++) pts.push([minX+rnd()*(maxX-minX), minY+rnd()*(maxY-minY)]); pts.push([0,0]);
       return {pts, dur:(46+rnd()*30)*1000, L, T};
     };
@@ -409,9 +410,9 @@
     // 鲨鱼没事就追小鱼：追的路线就是小鱼走过的路，晚几秒；小鱼游得快一点，总是追不上
     ids.filter(id=>SHARKS.test(sp[id]||'')).forEach((id,k)=>{
       if(!fishes.length) return;
-      const prey=fishes[k%fishes.length], pr=routeOf(prey), me=routeOf(id), dur=pr.dur*.8;
+      const prey=fishes[k%fishes.length], pr=routeOf(prey,true), me=routeOf(id), dur=pr.dur*.8;
       const pts=pr.pts.map(p=>[pr.L+p[0]-me.L, pr.T+p[1]-me.T]);
-      run(id,pts,dur,3500+k*1500); taken[id]=1;
+      run(id,pts,dur,dur*.2+k*2500); taken[id]=1;
       if(!taken[prey]){ run(prey,pr.pts,dur,0); taken[prey]=1; }
     });
     ids.forEach(id=>{ if(taken[id]) return; const r=routeOf(id); run(id,r.pts,r.dur,0); });
