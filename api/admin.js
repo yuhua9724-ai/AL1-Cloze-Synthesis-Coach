@@ -97,7 +97,7 @@ async function exportCheckin(req, res) {
     const cloze = seen.cloze.size, synthesis = seen.synthesis.size;
     if (cloze >= CHECKIN_GOAL.cloze && synthesis >= CHECKIN_GOAL.synthesis) {
       completed.push({
-        display: p.display || p.phone, phone: p.phone, role: p.role,
+        id: p.id, display: p.display || p.phone, phone: p.phone, role: p.role,
         cloze, st_sets: Math.floor(synthesis / 5), st_questions: synthesis,
       });
     }

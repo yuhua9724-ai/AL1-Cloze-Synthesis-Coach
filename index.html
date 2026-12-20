@@ -684,14 +684,15 @@ mark.hint-mark{background:#fde68a;color:var(--text);padding:1px 4px;border-radiu
   <div id="panel-admin" style="display:none;" class="app-body-stacked">
       <div class="admin-section">
         <h3>📤 Daily Export</h3>
-        <div style="font-size:13px;color:var(--text-dim);margin-bottom:10px;line-height:1.6;">Check-in = 1 Cloze passage + 1 S&amp;T set done today (Singapore time). Only students whose plan is still valid are listed.</div>
+        <div style="font-size:13px;color:var(--text-dim);margin-bottom:10px;line-height:1.6;">Pretty AL1 Cloze Hunter pictures, ready to send on WeChat. Check-in = 1 Cloze passage + 1 S&amp;T set done today (Singapore time). Only students whose plan is still valid are listed.</div>
         <div class="exp-row"><span class="exp-name">✅ Today's check-in list</span>
-          <button class="exp-btn" onclick="exportCheckin('copy',this)">Copy text</button>
-          <button class="exp-btn exp-btn-2" onclick="exportCheckin('csv',this)">Download CSV</button></div>
+          <button class="exp-btn" onclick="exportPoster('checkin','download',this)">Download image</button>
+          <button class="exp-btn exp-btn-2" onclick="exportPoster('checkin','copy',this)">Copy image</button></div>
         <div class="exp-row"><span class="exp-name">🏆 Top 20 ranking</span>
-          <button class="exp-btn" onclick="exportTop20('copy',this)">Copy text</button>
-          <button class="exp-btn exp-btn-2" onclick="exportTop20('csv',this)">Download CSV</button></div>
+          <button class="exp-btn" onclick="exportPoster('top20','download',this)">Download image</button>
+          <button class="exp-btn exp-btn-2" onclick="exportPoster('top20','copy',this)">Copy image</button></div>
         <div id="export-msg" style="font-size:13px;margin-top:8px;min-height:18px;color:var(--text-dim);"></div>
+        <div id="export-preview" style="margin-top:10px;"></div>
       </div>
       <div class="admin-section">
         <h3>➕ Add New Student</h3>
@@ -749,6 +750,7 @@ mark.hint-mark{background:#fde68a;color:var(--text);padding:1px 4px;border-radiu
 <script src="pets.js"></script>
 <script src="game.js"></script>
 <script src="ocean.js"></script>
+<script src="poster.js"></script>
 <script>
 // ══════════════════════════════════
 // SUPABASE
@@ -1979,70 +1981,55 @@ async function loadRanksPage(){
   }catch(e){el.innerHTML='<p style="color:var(--red);font-size:15px;">Error loading rankings.</p>';}
 }
 
-// ── Admin：每日一键导出 ───────────────────────────────────
+// ── Admin：每日一键导出（图片）──────────────────────────────
 function exportMsg(t,bad){ const m=document.getElementById('export-msg'); if(m){ m.textContent=t||''; m.style.color=bad?'var(--red)':'var(--text-dim)'; } }
-function csvCell(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
-function downloadCsv(name,header,rows){
-  // 前面加 BOM，Excel 打开中文和特殊字符才不会乱码
-  const text='\uFEFF'+[header].concat(rows).map(r=>r.map(csvCell).join(',')).join('\r\n');
-  const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
-  const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),2000);
+function sgDateLabel(){
+  const d=new Date(Date.now()+8*3600*1000), iso=d.toISOString().slice(0,10);
+  return {date:iso,label:d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).replace(',','')};
 }
-async function copyText(text){
-  try{ await navigator.clipboard.writeText(text); return true; }catch(e){}
-  const ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
-  document.body.appendChild(ta); ta.select(); let ok=false; try{ ok=document.execCommand('copy'); }catch(e){} ta.remove(); return ok;
+// 前 20 名：用排行榜同一份数据（已过期的学生不在里面）；petMap 是 user_id → 宠物
+async function loadPetMap(){
+  const pets=await sbFetch('rpc/leaderboard_pets',{method:'POST',body:{}}).catch(()=>null);
+  const m={}; (pets||[]).forEach(p=>{m[p.user_id]=p;}); return m;
 }
-async function runExport(btn,fn){
-  const all=btn.parentElement.querySelectorAll('button'); all.forEach(b=>b.disabled=true); exportMsg('Loading…');
-  try{ await fn(); }catch(e){ exportMsg('Error: '+e.message,true); }
+const petOf=p=>(p&&p.species&&window.PET_META&&PET_META[p.species])?{species:p.species,colour:p.colour,style:p.style}:null;
+const speciesName=s=>s==='shark'?'Hammerhead':(window.PET_META&&PET_META[s]?PET_META[s].name:'');
+async function buildPoster(kind){
+  const {date,label}=sgDateLabel(), petMap=await loadPetMap(), kit=(window.Game&&Game.kit)||null;
+  if(kind==='checkin'){
+    const r=await api('admin',{action:'export_checkin'});
+    const items=(r.completed||[]).slice().sort((a,b)=>String(a.display).localeCompare(String(b.display)))
+      .map(x=>({name:x.display,cloze:x.cloze,sets:x.st_sets,pet:petOf(petMap[x.id])}));
+    return {canvas:await Poster.checkin({date:r.date||date,dateLabel:label,items}),name:`AL1-Cloze-Hunter-checkin-${r.date||date}.png`};
+  }
+  const lb=await sbFetch('rpc/leaderboard',{method:'POST',body:{}})||[];
+  const rows=lb.map(r=>({id:r.user_id,name:r.display||'Student',score:calcScore(r.cloze_correct,r.st_correct)}))
+    .sort((a,b)=>b.score-a.score).slice(0,20).map((r,i)=>{
+      const p=petMap[r.id], pet=petOf(p);
+      return {rank:i+1,name:r.name,score:r.score,pet,level:(pet&&kit)?kit.levelOf(Number(p.energy)||0):'',
+        petName:pet?((p.nickname||'').trim()||speciesName(p.species)):''};
+    });
+  return {canvas:await Poster.top20({date,dateLabel:label,rows}),name:`AL1-Cloze-Hunter-top20-${date}.png`};
+}
+async function exportPoster(kind,mode,btn){
+  const all=btn.parentElement.querySelectorAll('button'); all.forEach(b=>b.disabled=true); exportMsg('Drawing the picture…');
+  try{
+    const {canvas,name}=await buildPoster(kind);
+    const blob=await new Promise(res=>canvas.toBlob(res,'image/png'));
+    const box=document.getElementById('export-preview');
+    if(box){ box.innerHTML=''; const im=new Image(); im.src=URL.createObjectURL(blob); im.style.cssText='width:100%;max-width:420px;border-radius:12px;border:1px solid rgba(91,65,236,0.15);'; box.appendChild(im); }
+    if(mode==='copy'){
+      let copied=false;
+      try{ if(navigator.clipboard&&window.ClipboardItem){ await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]); copied=true; } }catch(e){}
+      if(copied){ exportMsg('Image copied. Paste it into WeChat.'); }
+      else{ saveBlob(blob,name); exportMsg('This browser cannot copy images, so the picture was downloaded instead.'); }
+    }else{ saveBlob(blob,name); exportMsg('Downloaded '+name); }
+  }catch(e){ exportMsg('Error: '+e.message,true); }
   all.forEach(b=>b.disabled=false);
 }
-async function exportCheckin(mode,btn){
-  await runExport(btn,async()=>{
-    const r=await api('admin',{action:'export_checkin'});
-    const list=(r.completed||[]).slice().sort((a,b)=>String(a.display).localeCompare(String(b.display)));
-    if(mode==='csv'){
-      downloadCsv(`AL1-checkin-${r.date}.csv`,['Name','Phone','Type','Cloze passages today','S&T sets today','S&T questions today'],
-        list.map(x=>[x.display,x.phone,x.role==='tester'?'Trial':'Student',x.cloze,x.st_sets,x.st_questions]));
-      exportMsg(`Downloaded ${list.length} students for ${r.date}.`);
-    }else{
-      const text=`✅ ${r.date} 今日打卡完成名单（${list.length}人）\n`+(list.length?list.map((x,i)=>`${i+1}. ${x.display}`).join('\n'):'（今天还没有人打卡）');
-      exportMsg(await copyText(text)?`Copied ${list.length} students for ${r.date}. Paste it into WeChat.`:'Could not copy. Use Download CSV instead.',false);
-    }
-  });
-}
-// 前 20 名：用排行榜同一份数据（已过期的学生不在里面）
-async function getTop20(){
-  const [lb,pets]=await Promise.all([
-    sbFetch('rpc/leaderboard',{method:'POST',body:{}}),
-    sbFetch('rpc/leaderboard_pets',{method:'POST',body:{}}).catch(()=>null)
-  ]);
-  const petMap={}; (pets||[]).forEach(p=>{petMap[p.user_id]=p;});
-  const kit=(window.Game&&Game.kit)||null;
-  return (lb||[])
-    .map(r=>({id:r.user_id,name:r.display||'Student',score:calcScore(r.cloze_correct,r.st_correct)}))
-    .sort((a,b)=>b.score-a.score).slice(0,20)
-    .map((r,i)=>{
-      const p=petMap[r.id], ok=p&&p.species&&window.PET_META&&PET_META[p.species]&&kit;
-      return {rank:i+1,name:r.name,score:r.score,level:ok?kit.levelOf(Number(p.energy)||0):'',
-        pet:ok?((p.nickname||'').trim()||(p.species==='shark'?'Hammerhead':PET_META[p.species].name)):'',
-        species:ok?(p.species==='shark'?'Hammerhead':PET_META[p.species].name):''};
-    });
-}
-async function exportTop20(mode,btn){
-  await runExport(btn,async()=>{
-    const rows=await getTop20(), day=new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);
-    if(!rows.length){ exportMsg('No rankings yet.'); return; }
-    if(mode==='csv'){
-      downloadCsv(`AL1-top20-${day}.csv`,['Rank','Name','Points','Level','Buddy name','Buddy species'],rows.map(x=>[x.rank,x.name,x.score,x.level,x.pet,x.species]));
-      exportMsg(`Downloaded top ${rows.length} for ${day}.`);
-    }else{
-      const text=`🏆 ${day} AL1 排行榜 Top ${rows.length}\n`+rows.map(x=>`${x.rank}. ${x.name} · ${x.score}分${x.level?` · Lv${x.level}`:''}`).join('\n');
-      exportMsg(await copyText(text)?`Copied top ${rows.length}. Paste it into WeChat.`:'Could not copy. Use Download CSV instead.',false);
-    }
-  });
+function saveBlob(blob,name){
+  const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 
 function generateReferralCode(existingRows){
