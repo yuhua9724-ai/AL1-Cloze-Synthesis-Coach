@@ -34,6 +34,14 @@
   .oc-bite{position:absolute;left:44%;top:calc(50% - 22px);width:20px;height:16px}
   .oc-badge{position:absolute;right:4px;bottom:0;font-size:17px;font-style:normal}
   .oc-chomp{position:absolute;left:50%;top:40%;transform:translateX(-50%);z-index:4;white-space:nowrap;font-weight:800;font-size:19px;color:#fff;background:#e0245e;border-radius:99px;padding:8px 18px;animation:seaPop .35s ease-out}
+  .oc-dan{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none}
+  .oc-dm{position:absolute;left:100%;white-space:nowrap;font:800 14px 'Outfit',sans-serif;color:#fff;text-shadow:0 0 3px #06466b,0 1px 3px #06466b,1px 0 2px #06466b,-1px 0 2px #06466b;animation:ocDan linear both;background:rgba(6,70,107,.28);border-radius:99px;padding:2px 10px}
+  .oc-dm.me{color:#ffe45c}.oc-dm.note{color:#ffd1e8}
+  @keyframes ocDan{to{transform:translateX(calc(-1 * var(--w) - 100%))}}
+  .oc-dmbtn{position:absolute;right:8px;top:8px;z-index:4;width:38px;height:38px;border-radius:50%;border:2px solid #ffd23f;background:#fff;font-size:15px;cursor:pointer;padding:0}
+  .oc-hnote{font-weight:800;color:#a3163f;margin:4px 0}
+  .oc-notes{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.oc-notes .sea-btn{flex:1 1 44%;min-height:44px;font-size:14px}
+  .oc-skip{display:block;margin:0 auto;border:0;background:none;color:#5b41ec;font:700 14px 'Outfit',sans-serif;text-decoration:underline;cursor:pointer;min-height:40px}
   .oc-log{position:absolute;left:36%;top:8px;z-index:2;min-height:38px;border:2px solid #ffd23f;border-radius:99px;background:#fff;color:#211747;font:800 12px 'Outfit',sans-serif;padding:0 10px;cursor:pointer}
   .oc-skill{position:absolute;left:50%;transform:translateX(-50%);top:72%;z-index:2;border:0;border-radius:99px;background:#211747;color:#fff;font:700 12px 'Outfit',sans-serif;padding:7px 12px;cursor:pointer;white-space:nowrap}
   .oc-titan{position:absolute;right:2%;top:6px;width:32%;text-align:center}
@@ -333,11 +341,43 @@
     return cards>0?{info:'Target: '+esc(p.name)+(p.shield?' (has a shield).':'.'),btn:'Bite '+esc(p.name)}:{info:'Get 4 of 5 in S&T to earn an attack card.',btn:'No attack cards',off:true};
   }
 
+  // 同学之间的留言：只能从这 8 句里选（数据库里也只存 0–7 的编号，所以不会出现别的内容）
+  const NOTES=['Boo! Got you!','Nice buddy, sorry!','Catch me if you can!','Good game!','You swim so well!','See you at the top!','I am coming back!','Heal up soon!'];
+  window.OceanNotes=NOTES;
+  let noteFor=null, dmOff=false, dmFirst=true, dmRow=0; const dmSeen=new Set(), dmItems=[];
+  try{ dmOff=localStorage.getItem('oc-dm-off')==='1'; }catch(e){}
+  const noteText=n=>(n!=null&&NOTES[n])?NOTES[n]:'';
+  async function leaveNote(i){
+    noteFor=null; draw();
+    try{ const r=await sbFetch('rpc/ocean_leave_note',{method:'POST',body:{p_note:i}}); if(r&&r.ok) G().toast('Message sent!','soft'); await G().refresh(true); }catch(e){ console.warn('note failed',e); }
+    draw();
+  }
+  // 弹幕：把最近的战况（和同学留言）从右往左飘过海面。每次重画后补回，所以不会被打断
+  function dmFeed(d){
+    const fresh=(d.log||[]).slice().reverse().filter(l=>l.id!=null&&!dmSeen.has(l.id));
+    fresh.forEach(l=>dmSeen.add(l.id));
+    if(dmOff||matchMedia('(prefers-reduced-motion:reduce)').matches) { dmFirst=false; return; }
+    const now=Date.now(), pick=fresh.slice(dmFirst?-6:-4);
+    dmFirst=false;
+    pick.forEach((l,i)=>dmItems.push({html:logText(l),mine:!!(l.mine||l.me_bitten),note:l.note!=null,row:dmRow++%4,start:now+i*1500}));
+  }
+  function paintDan(box){
+    const sea=box&&box.querySelector('.oc-sea'); if(!sea) return;
+    const old=sea.querySelector('.oc-dan'); if(old) old.remove();
+    const now=Date.now(), DUR=10000;
+    for(let i=dmItems.length-1;i>=0;i--) if(now>dmItems[i].start+DUR+500) dmItems.splice(i,1);
+    if(dmOff||!dmItems.length) return;
+    const layer=document.createElement('div'); layer.className='oc-dan'; layer.style.setProperty('--w',sea.clientWidth+'px');
+    dmItems.forEach(it=>{ const n=document.createElement('span'); n.className='oc-dm'+(it.mine?' me':'')+(it.note?' note':''); n.innerHTML=it.html; n.style.top=(13+it.row*8.5)+'%'; n.style.animationDuration=DUR+'ms'; n.style.animationDelay=(it.start-now)+'ms'; layer.appendChild(n); });
+    sea.appendChild(layer);
+  }
+
   function logText(l){
     const who=l.mine?'You':esc(l.who);
     if(l.target==='pet'||/^bot/.test(l.target||'')){
       const v=l.me_bitten?'you':esc(l.victim);
-      return l.blocked?`\u{1F6E1}\uFE0F ${v==='you'?'Your':v+'\u2019s'} shield blocked ${l.mine?'your':who+'\u2019s'} bite`:`\u{1F988} ${who} bit ${v}`;
+      const nt=noteText(l.note), tail=nt?` \u2014 \u201C${nt}\u201D`:'';
+      return (l.blocked?`\u{1F6E1}\uFE0F ${v==='you'?'Your':v+'\u2019s'} shield blocked ${l.mine?'your':who+'\u2019s'} bite`:`\u{1F988} ${who} bit ${v}`)+tail;
     }
     const n={mini:'Roby Mini',x:'Roby X',titan:'Roby Titan'}[l.target];
     return `\u2699\uFE0F ${who} hit ${n}`+(l.first?' \u00B7 \u2B50 First Strike':'')+(l.final?' \u00B7 \u{1F3C6} Final Strike':'');
@@ -362,14 +402,17 @@
     const top=box.scrollTop, mine=me(d), level=lv(d.energy), L=G().LEVELS, next=L[level], prev=L[level-1];
     const c=choice(d), skill=SKILL[mine.species];
     const small=art=>`<div class="a">${art}</div>`;
+    dmFeed(d);
     let lower='';
     if(panel==='log') lower=`<div class="oc-box oc-list"><b>\u{1F4DC} Battle Log</b>${(d.log||[]).length?d.log.map(l=>`<div>${logText(l)}</div>`).join(''):'<div>No battles yet.</div>'}<button type="button" class="sea-btn" data-act="log">Close</button></div>`;
+    if(noteFor) lower=`<div class="oc-box oc-note" id="oc-note"><b>\u{1F4AC} Leave a message for ${esc(noteFor)}?</b><div class="oc-notes">${NOTES.map((t,i)=>`<button type="button" class="sea-btn" data-note="${i}">${t}</button>`).join('')}</div><button type="button" class="oc-skip" data-act="noteskip">No message</button></div>`;
     const noCards=d.cards<1;
     box.innerHTML=`<div class="oc-in">
       <div class="oc-head"><button type="button" data-act="close">\u2039 Practice</button><b>My Ocean</b><button type="button" data-act="help" aria-label="How to play">? Help</button><span class="oc-cards">Attack cards: ${d.cards}</span></div>
       <div class="oc-sea">
         <button type="button" class="sea-mute oc-sound" data-act="sound" aria-label="${G().muted()?'Turn sound on':'Turn sound off'}">${G().muted()?'\u{1F507}':'\u{1F50A}'}</button>
         <button type="button" class="oc-log" data-act="log">\u{1F4DC} Battle Log</button>
+        <button type="button" class="oc-dmbtn" data-act="dm" aria-label="${dmOff?'Show live comments':'Hide live comments'}">${dmOff?'\u{1F4AC}\u2715':'\u{1F4AC}'}</button>
         ${titan(d)}
         ${(d.others||[]).slice(0,7).map((p,i)=>petButton(p,false,SLOTS[i])).join('')}
         ${petButton(mine,true)}
@@ -377,7 +420,7 @@
         ${robot('mini',d)}${robot('x',d)}
         ${chomp?`<div class="oc-chomp" role="status">${chomp}</div>`:''}
       </div>
-      ${d.hurt?`<div class="oc-box oc-hurt"><b>${d.hurt.by_species==='octopus'?'Yuck! '+esc(d.hurt.by)+' squirted ink on you.':'Ouch! '+esc(d.hurt.by)+' bit you.'}</b><div>Get 5 right in Cloze or S&amp;T to heal: <b>${d.hurt.done} / 5</b></div><div style="font-size:13px">Your level and energy are safe. Heal to get a shield and +10 energy.${d.hurt.by_species==='octopus'?' The ink washes off when you heal.':''}</div><button type="button" class="sea-btn${repairOpen?'':' sea-breathe'}" data-act="repair" style="margin-top:8px;width:100%">\u{1F527} Repair at the pump</button>${repairOpen?`<div style="font-size:13px;margin-top:8px;text-align:center"><b>Pick a pump:</b></div><div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="sea-btn" data-go="cloze" style="flex:1">Cloze</button><button type="button" class="sea-btn" data-go="synthesis" style="flex:1">S&amp;T</button></div>`:''}</div>`:''}
+      ${d.hurt?`<div class="oc-box oc-hurt"><b>${d.hurt.by_species==='octopus'?'Yuck! '+esc(d.hurt.by)+' squirted ink on you.':'Ouch! '+esc(d.hurt.by)+' bit you.'}</b>${noteText(d.hurt.note)?`<div class="oc-hnote">\u{1F4AC} \u201C${noteText(d.hurt.note)}\u201D</div>`:''}<div>Get 5 right in Cloze or S&amp;T to heal: <b>${d.hurt.done} / 5</b></div><div style="font-size:13px">Your level and energy are safe. Heal to get a shield and +10 energy.${d.hurt.by_species==='octopus'?' The ink washes off when you heal.':''}</div><button type="button" class="sea-btn${repairOpen?'':' sea-breathe'}" data-act="repair" style="margin-top:8px;width:100%">\u{1F527} Repair at the pump</button>${repairOpen?`<div style="font-size:13px;margin-top:8px;text-align:center"><b>Pick a pump:</b></div><div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="sea-btn" data-go="cloze" style="flex:1">Cloze</button><button type="button" class="sea-btn" data-go="synthesis" style="flex:1">S&amp;T</button></div>`:''}</div>`:''}
       <div class="oc-box oc-energy"><div class="oc-row">
         <div class="oc-lv">${small(G().art(mine.species,mine.colour,mine.style))}Lv ${level} now</div>
         <div style="flex:1;min-width:0"><div class="sea-row"><span>\u26A1 Energy</span><span style="color:#5b41ec">${d.energy}${next?' / '+next:''}</span></div>
@@ -391,10 +434,13 @@
       ${lower}</div>`;
     box.scrollTop=top;
     box.querySelectorAll('[data-pet]').forEach(b=>b.onclick=()=>{ const id=b.dataset.pet; if(id===d.me){ useSkill(); return; } target=id; if(LINES[id]&&!busy&&!sneak) speak(id); else hush(); draw(); });
+    box.querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>leaveNote(+b.dataset.note));
     box.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ const to=b.dataset.go; panel=null; close(); if(to==='mistakes') showTab('mistakes'); else selectTopicById(to); });
     box.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
       const a=b.dataset.act;
       if(a==='close') return close();
+      if(a==='noteskip'){ noteFor=null; return draw(); }
+      if(a==='dm'){ dmOff=!dmOff; try{ localStorage.setItem('oc-dm-off',dmOff?'1':'0'); }catch(e){} if(!dmOff){ dmItems.length=0; dmSeen.clear(); dmFirst=true; } return draw(); }
       if(a==='attack') return (mine.species==='jellyfish'&&isClassmate(target))?startSneak():attack();
       if(a==='skill') return useSkill();
       if(a==='help') return startTour();
@@ -404,6 +450,8 @@
       const last=box.querySelector('.oc-list'); if(last) last.scrollIntoView({block:'nearest'});
     });
     if(mine.species==='manta') drag(box.querySelector('.oc-me img'),mine.colour);
+    paintDan(box);
+    if(noteFor){ const nb=box.querySelector('#oc-note'); if(nb) nb.scrollIntoView({block:'nearest'}); }
     paintSneak();
     paintFierce();
     paintTalk();
@@ -719,7 +767,7 @@
     if(busy||!target) return;
     hush(); busy=true; fierce='windup'; draw(); G().sfx('roar');
     const windup=pause(1400);
-    const t=target, npc=t==='mini'||t==='x'||t==='titan'||/^bot\d+$/.test(t);
+    const d0=G().data()||{}, t=target, npc=t==='mini'||t==='x'||t==='titan'||/^bot\d+$/.test(t);
     try{
       const r=await sbFetch('rpc/ocean_attack',{method:'POST',body:{p_target:npc?t:'pet',p_victim:npc?null:t}});
       await windup;
@@ -730,7 +778,7 @@
         let st=r.state; try{ const v=await sbFetch('rpc/ocean_state_v2',{method:'POST',body:{}}); if(v&&v.others) st=v; }catch(e){}
         G().set(st);
         chomp=r.blocked?'\u{1F6E1}\uFE0F Blocked by a shield!':r.defeated?'Titan defeated! +15 energy':sneaky===true?'Sneak hit! +5 energy':'Chomp! +5 energy';
-        if(npc) broke=t;
+        if(npc) broke=t; else { const v=(d0.others||[]).find(o=>o.id===t); if(v&&!v.bot) noteFor=v.name; }
         if(r.blocked) G().play('soft'); else if(r.defeated) setTimeout(()=>G().play('energy'),600);
         setTimeout(()=>{ chomp=''; broke=null; draw(); },2600);
       }
@@ -743,7 +791,7 @@
     const box=document.createElement('div');
     box.className='oc'; box.id='ocean'; box.setAttribute('role','dialog'); box.setAttribute('aria-label','My Ocean');
     document.body.appendChild(box);
-    target=null; panel=null; repairOpen=false; chomp=''; broke=null; fierce=null; clearSneak();
+    target=null; panel=null; repairOpen=false; chomp=''; broke=null; fierce=null; clearSneak(); noteFor=null; dmSeen.clear(); dmItems.length=0; dmFirst=true;
     draw();
     await G().refresh(true); draw();
     const d=G().data(); if(el()&&d&&d.pet&&!seen()) startTour();
