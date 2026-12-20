@@ -375,47 +375,67 @@
   }
   // 同学们在海里悠闲地游来游去：每只一条自己的慢路线，重画后接着游，不会跳回原位
   const T0=performance.now();
-  const hashId=id=>{ let h=0; for(const ch of id) h=(h*31+ch.charCodeAt(0))>>>0; return h; };
+  // 同学们在海里悠闲地游：每帧算一次，互相保持距离（不会叠在一起），鲨鱼追小鱼但不会贴上去
+  const swim={}; let swimEls={}, swimObst=[], swimBox=null, swimRun=false, swimSea={w:0,h:0}, swimLast=0;
+  const SHARKS=/^(shark|reefshark)$/;
   function paintDrift(box){
     if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const sea=box.querySelector('.oc-sea'); if(!sea||!sea.animate) return;
+    const sea=box.querySelector('.oc-sea'), world=box.querySelector('.oc-world'); if(!sea||!world) return;
     const W=sea.clientWidth, H=sea.clientHeight; if(!W||!H) return;
     const d=G().data()||{}, sp={}; (d.others||[]).forEach(p=>sp[p.id]=p.species);
     box.querySelectorAll('.oc-decoy').forEach(n=>n.remove());
-    const wd=box.querySelector('.oc-world');
-    if(wd&&(d.others||[]).some(p=>/^(shark|reefshark)$/.test(p.species))&&!(d.others||[]).some(p=>p.species==='fish')){
+    if((d.others||[]).some(p=>SHARKS.test(p.species))&&!(d.others||[]).some(p=>p.species==='fish')){
       const f=document.createElement('div'); f.className='oc-pet oc-decoy'; f.dataset.pet='__decoy'; f.style.cssText='left:64%;top:30%;width:16%;pointer-events:none;cursor:default';
-      f.innerHTML='<span class="oc-art">'+G().art('fish',1,0)+'</span>'; wd.appendChild(f); sp['__decoy']='fish';
+      f.innerHTML='<span class="oc-art">'+G().art('fish',1,0)+'</span>'; world.appendChild(f); sp['__decoy']='fish';
     }
-    const els={}; box.querySelectorAll('.oc-world .oc-pet[data-pet]:not(.oc-me)').forEach(b=>{ if(!/^(mini|x|titan)$/.test(b.dataset.pet)) els[b.dataset.pet]=b; });
-    const ids=Object.keys(els), SHARKS=/^(shark|reefshark)$/;
-    const routeOf=(id,wide)=>{
-      const b=els[id], L=b.offsetLeft, T=b.offsetTop, w=b.offsetWidth, ht=b.offsetHeight;
-      let h=hashId(id); const rnd=()=>{ h=(h*1664525+1013904223)>>>0; return h/4294967296; };
-      const fx=wide?.3:.1, fy=wide?.18:.07;
-      const minX=-Math.min(L-4,W*fx), maxX=Math.min(W-w-L-4,W*fx), minY=-Math.min(T-40,H*fy), maxY=Math.min(H-ht-T-4,H*fy);
-      const pts=[[0,0]]; for(let i=0;i<4;i++) pts.push([minX+rnd()*(maxX-minX), minY+rnd()*(maxY-minY)]); pts.push([0,0]);
-      return {pts, dur:(46+rnd()*30)*1000, L, T};
-    };
-    const fishes=ids.filter(id=>sp[id]==='fish'), taken={};
-    const run=(id,pts,dur,lag)=>{
-      const b=els[id], n=pts.length-1;
-      const kf=pts.map((p,i)=>({translate:p[0]+'px '+p[1]+'px',offset:i/n}));
-      const flips=pts.map((p,i)=>({scale:(i<n&&pts[i+1][0]<p[0])?'-1 1':'1 1',offset:i/n,easing:'steps(1,end)'}));
-      flips.push({scale:flips[n-1].scale,offset:1});
-      const t=((performance.now()-T0-lag)%dur+dur)%dur;
-      const a=b.animate(kf,{duration:dur,iterations:Infinity,easing:'ease-in-out'}); a.currentTime=t;
-      const art=b.querySelector('.oc-art'); if(art){ const f=art.animate(flips,{duration:dur,iterations:Infinity}); f.currentTime=t; }
-    };
-    // 鲨鱼没事就追小鱼：追的路线就是小鱼走过的路，晚几秒；小鱼游得快一点，总是追不上
-    ids.filter(id=>SHARKS.test(sp[id]||'')).forEach((id,k)=>{
-      if(!fishes.length) return;
-      const prey=fishes[k%fishes.length], pr=routeOf(prey,true), me=routeOf(id), dur=pr.dur*.8;
-      const pts=pr.pts.map(p=>[pr.L+p[0]-me.L, pr.T+p[1]-me.T]);
-      run(id,pts,dur,dur*.2+k*2500); taken[id]=1;
-      if(!taken[prey]){ run(prey,pr.pts,dur,0); taken[prey]=1; }
+    const wr=world.getBoundingClientRect();
+    swimObst=[]; box.querySelectorAll('.oc-world .oc-me, .oc-world [data-pet="mini"], .oc-world [data-pet="x"], .oc-world .oc-titan').forEach(n=>{ const r=n.getBoundingClientRect(); swimObst.push({x:r.left-wr.left+r.width/2,y:r.top-wr.top+r.height/2,hw:r.width*.42,hh:r.height*.45}); });
+    swimEls={}; swimSea={w:W,h:H}; swimBox=box;
+    box.querySelectorAll('.oc-world .oc-pet[data-pet]:not(.oc-me)').forEach(b=>{
+      const id=b.dataset.pet; if(/^(mini|x|titan)$/.test(id)) return;
+      const w=b.offsetWidth, ht=b.offsetHeight, hx=b.offsetLeft+w/2, hy=b.offsetTop+ht/2;
+      let st=swim[id]; if(!st||Math.abs(st.hx-hx)>1||Math.abs(st.hy-hy)>1){ st=swim[id]={x:hx,y:hy,vx:0,vy:0,hx,hy,wx:hx,wy:hy,t:0,face:1}; }
+      st.w=w; st.ht=ht; st.sp=sp[id]||''; swimEls[id]=b; apply(id);
     });
-    ids.forEach(id=>{ if(taken[id]) return; const r=routeOf(id); run(id,r.pts,r.dur,0); });
+    Object.keys(swim).forEach(k=>{ if(!swimEls[k]) delete swim[k]; });
+    if(!swimRun){ swimRun=true; swimLast=performance.now(); requestAnimationFrame(swimStep); }
+  }
+  function apply(id){
+    const b=swimEls[id], st=swim[id]; if(!b||!st) return;
+    b.style.translate=(st.x-st.hx)+'px '+(st.y-st.hy)+'px';
+    const art=b.querySelector('.oc-art'); if(art) art.style.scale=st.face<0?'-1 1':'1 1';
+  }
+  function swimStep(now){
+    const box=swimBox;
+    if(!box||!document.body.contains(box)){ swimRun=false; return; }
+    const dt=Math.min(.05,(now-swimLast)/1000); swimLast=now;
+    const {w:W,h:H}=swimSea, ids=Object.keys(swim).filter(k=>swimEls[k]);
+    const fishes=ids.filter(k=>swim[k].sp==='fish'&&k!=='__decoy'), prey=fishes.length?fishes:ids.filter(k=>k==='__decoy');
+    const sharks=ids.filter(k=>SHARKS.test(swim[k].sp)&&k!==target);
+    const rnd=(a,b)=>a+Math.random()*(b-a);
+    ids.forEach(id=>{
+      const st=swim[id]; st.t-=dt;
+      const frozen=id===target, isPrey=prey.indexOf(id)>=0&&sharks.length, isShark=sharks.indexOf(id)>=0&&prey.length;
+      const zx=(isPrey||isShark)?W*.3:W*.1, zy=(isPrey||isShark)?H*.16:H*.06;
+      let sx=0, sy=0, spd=16;
+      if(isShark){ const p=swim[prey[sharks.indexOf(id)%prey.length]]; const dx=p.x-st.x, dy=p.y-st.y, dist=Math.hypot(dx,dy)||1; spd=26; if(dist>150){ sx=dx/dist; sy=dy/dist; } }
+      else if(isPrey){ let fx=0,fy=0,near=false; sharks.forEach(k=>{ const q=swim[k], dx=st.x-q.x, dy=st.y-q.y, dist=Math.hypot(dx,dy)||1; if(dist<230){ near=true; fx+=dx/dist; fy+=dy/dist; } });
+        if(near){ const m=Math.hypot(fx,fy)||1; sx=fx/m; sy=fy/m; spd=32; } }
+      if(!sx&&!sy){ if(st.t<=0||Math.hypot(st.wx-st.x,st.wy-st.y)<8){ st.wx=st.hx+rnd(-zx,zx); st.wy=st.hy+rnd(-zy,zy); st.t=rnd(5,10); } const dx=st.wx-st.x, dy=st.wy-st.y, dist=Math.hypot(dx,dy)||1; sx=dx/dist; sy=dy/dist; }
+      let ax=sx*spd, ay=sy*spd;
+      // 互相保持距离：别的同学、我的宠物、Roby 都当作要躲开的东西
+      const hw=st.w*.4, hh=st.ht*.45;
+      const push=(ox,oy,ohw,ohh)=>{ let dx=st.x-ox, dy=st.y-oy; if(!dx&&!dy){ dx=Math.random()-.5; dy=Math.random()-.5; } const q=Math.hypot(dx/(hw+ohw+10),dy/(hh+ohh+10)); if(q<1.2){ const m=Math.hypot(dx,dy)||1, f=(1.2-q)*420; ax+=dx/m*f; ay+=dy/m*f; } };
+      ids.forEach(k=>{ if(k!==id){ const o=swim[k]; push(o.x,o.y,o.w*.4,o.ht*.45); } });
+      swimObst.forEach(o=>push(o.x,o.y,o.hw,o.hh));
+      if(frozen){ ax=0; ay=0; }
+      st.vx+=(ax-st.vx)*Math.min(1,dt*2.2); st.vy+=(ay-st.vy)*Math.min(1,dt*2.2);
+      st.x+=st.vx*dt; st.y+=st.vy*dt;
+      st.x=Math.max(st.w/2+4,Math.min(W-st.w/2-4,st.x)); st.y=Math.max(st.ht/2+46,Math.min(H-st.ht/2-4,st.y));
+      if(st.vx>5) st.face=1; else if(st.vx<-5) st.face=-1;
+      apply(id);
+    });
+    requestAnimationFrame(swimStep);
   }
   function paintDan(box){
     const sea=box&&box.querySelector('.oc-sea'); if(!sea) return;
