@@ -25,6 +25,7 @@ export default async function handler(req, res) {
   try {
     switch (action) {
       case 'list_students':    return await listStudents(req, res);
+      case 'export_checkin':   return await exportCheckin(req, res);   // 今日打卡完成名单
       case 'upgrade':          return await applyPlan(req, res);   // 试用 → 正式
       case 'set_plan':         return await applyPlan(req, res);   // 续费 / 改方案
       case 'edit_student':     return await editStudent(req, res);
@@ -48,6 +49,60 @@ async function listStudents(req, res) {
     'profiles?role=in.(tester,student)&select=id,phone,display,role,plan,level,start_date,expiry,upgraded_at,daily_limit,referral_code,referred_by,referral_settled&order=role.asc,phone.asc'
   );
   return ok(res, { students: rows || [] });
+}
+
+// ── 今日打卡完成名单（给 admin 每天一键导出）─────────────────
+// 打卡标准：当天做完 1 篇 Cloze + 1 组 S&T（一组 = 5 题）。要改标准只改这一行。
+const CHECKIN_GOAL = { cloze: 1, synthesis: 5 };
+
+async function exportCheckin(req, res) {
+  const date = sgToday();
+  // 还没过期的学生和试用生（过期的不在榜上，也不进名单）
+  const people = (await db(
+    `profiles?role=in.(student,tester)&expiry=gte.${date}&select=id,phone,display,role&order=display.asc`
+  )) || [];
+  const ids = people.map((p) => p.id);
+  if (!ids.length) return ok(res, { date, goal: CHECKIN_GOAL, completed: [], total: 0 });
+
+  // 今天所有作答（Deep Practice 不算，跟前端一致）。一次最多返回 1000 行，所以分页取。
+  const rows = [];
+  for (let offset = 0; ; offset += 1000) {
+    const page = (await db(
+      `attempts?attempt_date=eq.${date}&is_deep=is.false&user_id=in.(${ids.join(',')})&select=user_id,question_type,source_id&order=id.asc&limit=1000&offset=${offset}`
+    )) || [];
+    rows.push(...page);
+    if (page.length < 1000) break;
+  }
+
+  const byUser = {};
+  rows.forEach((r) => {
+    if (r.source_id == null || (r.question_type !== 'cloze' && r.question_type !== 'synthesis')) return;
+    const u = (byUser[r.user_id] = byUser[r.user_id] || { cloze: new Set(), synthesis: new Set() });
+    u[r.question_type].add(r.source_id);
+  });
+
+  const completed = [];
+  for (const p of people) {
+    const seen = byUser[p.id];
+    if (!seen) continue;
+    // 重做以前做过的题，不算进今天（跟学生自己看到的进度同一个口径）
+    for (const t of ['cloze', 'synthesis']) {
+      const list = [...seen[t]];
+      if (!list.length) continue;
+      const prior = (await db(
+        `attempts?user_id=eq.${p.id}&question_type=eq.${t}&attempt_date=lt.${date}&source_id=in.(${list.join(',')})&select=source_id`
+      )) || [];
+      prior.forEach((r) => { if (r.source_id != null) seen[t].delete(r.source_id); });
+    }
+    const cloze = seen.cloze.size, synthesis = seen.synthesis.size;
+    if (cloze >= CHECKIN_GOAL.cloze && synthesis >= CHECKIN_GOAL.synthesis) {
+      completed.push({
+        display: p.display || p.phone, phone: p.phone, role: p.role,
+        cloze, st_sets: Math.floor(synthesis / 5), st_questions: synthesis,
+      });
+    }
+  }
+  return ok(res, { date, goal: CHECKIN_GOAL, completed, total: people.length });
 }
 
 // ── 升级 / 续费：新时长加在剩余时间上 ─────────────────────────
