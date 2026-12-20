@@ -9,8 +9,8 @@
 
   const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Speed Charge','dash'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible','vanish'],manta:['Belly Flip','flip']};
   const FRAMES=[['d',-1],['a',-1],['b',-1],['c',1],['b',1],['a',1],['d',1]];
-  const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53]];
-  let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], fierce=null, demo=null, talk=null, talkTimer=0;
+  const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53],[36,22]];
+  let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], repairOpen=false, fierce=null, demo=null, talk=null, talkTimer=0;
 
   const css=`
   .oc{position:fixed;inset:0;z-index:390;background:#f6f5fc;overflow-y:auto;color:#211747;font-family:'Outfit',sans-serif}
@@ -168,7 +168,18 @@
   .oc-puff{position:absolute;left:4px;bottom:6px;width:18px;height:18px;border-radius:50%;background:#c7e86b;opacity:0;pointer-events:none;animation:ocPuff 1.4s ease-out}
   @keyframes ocPuff{15%{opacity:.95}100%{opacity:0;transform:translate(-56px,30px) scale(2.6)}}
   @keyframes ocSwim{50%{transform:translateY(-6px)}}
-  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark,.oc-eye-swing,.oc-eye-bob,.oc-pupil,.oc-bub,.oc-mad,.oc-angry .oc-art,.oc-eyes .look,.oc-hidden .oc-art>svg,.oc-charge,.oc-quake,.oc-flash,.oc-talking .oc-art,.oc-speech{animation:none!important}.oc-flash{display:none}.oc-me{transition:none}}`;
+  .oc-ink{position:absolute;z-index:3;pointer-events:none;overflow:visible}
+  .oc-ink .dr{animation:ocDrip 2.2s ease-in infinite}
+  .oc-ink .dr:nth-of-type(2n){animation-delay:.8s}
+  @keyframes ocDrip{50%{transform:translateY(2.2px)}}
+  .oc-jet{position:absolute;z-index:6;transform-origin:0 50%;background:linear-gradient(90deg,#2f1a5c,#4a2a8a 70%,#2f1a5c);clip-path:polygon(0 38%,100% 0,100% 100%,0 62%);pointer-events:none;animation:ocJet .62s ease-out forwards}
+  @keyframes ocJet{0%{scale:0 1;opacity:1}40%{scale:1 1;opacity:1}100%{scale:1 1;opacity:0}}
+  .oc-splat{position:absolute;z-index:6;transform:translate(-50%,-50%);border-radius:58% 42% 55% 45%/48% 58% 42% 52%;background:radial-gradient(circle at 38% 32%,#6a4bb5 0 6%,#2f1a5c 7% 100%);animation:ocSplat .9s ease-out forwards;pointer-events:none}
+  @keyframes ocSplat{0%{scale:.2}25%{scale:1.1}80%{scale:1;opacity:1}100%{scale:1;opacity:0}}
+  .oc-wrap{position:absolute;z-index:6;width:130px;height:130px;margin:-65px;border-radius:50%;border:8px dashed #a56bff;box-shadow:0 0 18px #c79bff,inset 0 0 18px #c79bff;animation:ocWrap .9s ease-out forwards;pointer-events:none}
+  @keyframes ocWrap{0%{scale:1.9;rotate:0deg;opacity:0}30%{opacity:1}100%{scale:.55;rotate:540deg;opacity:.9}}
+  .oc-venom .oc-art>svg,.oc-venom .oc-art>img{filter:drop-shadow(0 0 12px #b46bff) hue-rotate(60deg) saturate(1.6)}
+  @media (prefers-reduced-motion:reduce){.oc-art,.oc-chomp,.oc-ring,.oc-puff,.oc-burst,.oc-huh,.oc-sneak,.oc-dangle,.oc-spark,.oc-eye-swing,.oc-eye-bob,.oc-pupil,.oc-bub,.oc-mad,.oc-angry .oc-art,.oc-eyes .look,.oc-hidden .oc-art>svg,.oc-charge,.oc-quake,.oc-flash,.oc-talking .oc-art,.oc-speech,.oc-ink .dr,.oc-jet,.oc-wrap,.oc-splat{animation:none!important}.oc-flash{display:none}.oc-me{transition:none}}`;
   document.head.insertAdjacentHTML('beforeend','<style>'+css+NPC.css+'</style>');
 
   const G=()=>window.Game.kit;
@@ -176,9 +187,71 @@
   const esc=s=>stEscapeHtml(String(s==null?'':s));
   const BITE='<svg class="oc-bite" viewBox="0 0 22 18" aria-hidden="true"><path d="M1 0 L3 10 Q7 9 7 14 Q11 12 12 17 Q17 14 17 9 L21 0 Z" fill="#1fb3e8" stroke="#e8344f" stroke-width="2.5" stroke-linejoin="round"/></svg>';
 
+  // 被八爪鱼喷到：一大团黑墨留在身上（带两只小眼睛），答对题恢复后才消失；其余仍是缺口
+  // 墨只盖住身体中间（左、上、宽、高，占整张图的百分比），尾巴、鳍、触手和头型露在外面，还认得出是谁
+  const INKBOX={fish:[24,16,56,66],shark:[24,10,44,52],reefshark:[30,30,40,52],octopus:[27,4,46,62],jellyfish:[28,4,44,58],manta:[40,14,48,70]};
+  // 溅墨：一块块深紫墨渍散在身体上（形状按物种固定，不会每次重画都变），带滴墨和小墨点，生物原来的样子仍看得见
+  const inkSvg=(()=>{
+    const rnd=seed=>()=>((seed=(seed*16807)%2147483647)-1)/2147483646;
+    const blob=(cx,cy,r,R)=>{ const n=9, pts=[]; for(let i=0;i<n;i++){ const a=i/n*Math.PI*2, k=r*(.72+R()*.5); pts.push([cx+Math.cos(a)*k,cy+Math.sin(a)*k*.85]); }
+      let d=''; for(let i=0;i<n;i++){ const p=pts[i], q=pts[(i+1)%n], m=[(p[0]+q[0])/2,(p[1]+q[1])/2]; d+=(i?'Q':'M')+(i?p[0].toFixed(1)+' '+p[1].toFixed(1)+' ':'')+(i?m[0].toFixed(1)+' '+m[1].toFixed(1):((p[0]+pts[n-1][0])/2).toFixed(1)+' '+((p[1]+pts[n-1][1])/2).toFixed(1)); }
+      return d+'Z'; };
+    const SPOTS=[[20,22,15],[50,30,18],[80,20,14],[32,46,13],[68,46,14],[52,10,9]];
+    const DROPS=[[20,34,16],[68,56,6],[50,46,10],[32,56,5],[82,30,10]];
+    const DOTS=[[10,38,2.2],[90,36,2],[58,57,2.4],[86,6,1.8],[12,8,2],[44,56,1.6]];
+    return sp=>{ const R=rnd([...String(sp)].reduce((h,c)=>h*31+c.charCodeAt(0),7)%2147483000+11), box=INKBOX[sp]||[6,4,88,92];
+      let g='';
+      SPOTS.forEach(o=>{ g+=`<path d="${blob(o[0],o[1],o[2],R)}" fill="#2f1a5c"/><ellipse cx="${o[0]-o[2]*.3}" cy="${o[1]-o[2]*.35}" rx="${o[2]*.22}" ry="${o[2]*.12}" fill="#6a4bb5" opacity=".7"/>`; });
+      DROPS.forEach(o=>{ g+=`<g class="dr"><rect x="${o[0]-1.8}" y="${o[1]}" width="3.6" height="${o[2]}" rx="1.8" fill="#2f1a5c"/><circle cx="${o[0]}" cy="${o[1]+o[2]}" r="2.6" fill="#2f1a5c"/></g>`; });
+      DOTS.forEach(o=>{ g+=`<circle cx="${o[0]}" cy="${o[1]}" r="${o[2]}" fill="#2f1a5c"/>`; });
+      return `<svg class="oc-ink" aria-hidden="true" viewBox="0 0 100 64" preserveAspectRatio="xMidYMid meet" style="left:${box[0]}%;top:${box[1]}%;width:${box[2]}%;height:${box[3]}%">${g}</svg>`; };
+  })();
+  const ink=inkSvg;
+  // 被八爪鱼喷到时用画好的原画墨渍层（透明PNG，盖在任何颜色上）；每种生物和头型各一张，按原图画布位置对齐
+  const INKIMG={fish:[0,0,120,78],shark:[-6,-48,276,250],octopus:[0,0,120,112],jellyfish:[0,0,120,124],reefshark:[0,0,160,88]};
+  const inkStyle=(sp,st)=>{ const m=PET_META[sp]; return (m&&m.styles&&m.styles.length)?(st||0):0; };
+  const inkImg=(sp,st)=>{ const b=INKIMG[sp]; return b?`<image class="oc-inkimg" href="ocean/ink-${sp}-${inkStyle(sp,st)}.png" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" preserveAspectRatio="none" style="pointer-events:none"></image>`:''; };
+  const withInk=(h,sp,st)=>{ const im=inkImg(sp,st), i=h.lastIndexOf('</svg>'); return (im&&i>0)?h.slice(0,i)+im+h.slice(i):h; };
+  const octoHurt=p=>!!p.hurt&&(p.hurt_by||p.hurtBy)==='octopus';
+  // 被咬：真的从动物身上咬掉一块（沿轮廓挖出带齿的缺口，露出背景），不再贴一个浮在外面的图标
+  // 缺口位置按每种生物每种头型预先算在轮廓边缘上；假同学没人帮它们答题，永远不会恢复，身上有3个缺口
+  const BITEPTS={"fish-0":[[67.1,66.0,80],[46.0,62.5,125],[57.6,12.5,-100]],"shark-0":[[109.9,169.6,100],[64.3,4.0,-125],[209.5,129.1,25]],"shark-1":[[109.8,169.7,100],[64.3,4.5,-125],[209.5,129.3,25]],"shark-2":[[109.8,169.7,100],[64.3,4.5,-125],[209.5,129.2,25]],"octopus-0":[[95.5,28.9,-40],[24.6,29.2,-140],[107.7,71.5,15]],"octopus-1":[[89.7,37.8,-40],[30.4,38.1,-140],[108.4,75.7,15]],"octopus-2":[[98.0,25.5,-40],[22.1,25.9,-140],[107.4,70.2,15]],"jellyfish-0":[[95.9,29.9,-40],[24.1,30.3,-140]],"jellyfish-1":[[91.2,37.0,-40],[28.4,37.3,-140]],"reefshark-0":[[84.7,71.9,80],[67.8,65.7,125],[119.4,36.5,-75]]};
+  let bmUid=0;
+  const hashOf=v=>[...String(v||'')].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
+  const biteCircles=(x,y,ang,r)=>{ const a=ang*Math.PI/180, ix=-Math.cos(a), iy=-Math.sin(a), tx=-iy, ty=ix, cx=x+ix*r*.3, cy=y+iy*r*.3;
+    return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r*.72).toFixed(1)}"/><circle cx="${(cx+tx*r*.78).toFixed(1)}" cy="${(cy+ty*r*.78).toFixed(1)}" r="${(r*.42).toFixed(1)}"/><circle cx="${(cx-tx*r*.78).toFixed(1)}" cy="${(cy-ty*r*.78).toFixed(1)}" r="${(r*.42).toFixed(1)}"/>`; };
+  const withBites=(h,p,n)=>{
+    const sp=p.species, key=sp+'-'+inkStyle(sp,p.style), pts=BITEPTS[key], vb=INKIMG[sp];
+    if(!pts||!vb) return h;
+    const k=n>=pts.length?pts:[pts[hashOf(p.id)%pts.length]], r=Math.max(vb[2],vb[3])*.1, id='oc-bm'+(++bmUid);
+    const open=h.indexOf('>')+1, close=h.lastIndexOf('</svg>'); if(open<=0||close<=open) return h;
+    const circ=k.map(q=>biteCircles(q[0],q[1],q[2],r)).join(''), W=(r*.34).toFixed(1), box=`maskUnits="userSpaceOnUse" x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}"`, rect=`<rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}"`;
+    // 缺口本身：挖掉；缺口边缘：同一张图染成红色，只留下缺口外面一圈细边（红边）
+    const m=`<defs><mask id="${id}" ${box}>${rect} fill="#fff"/><g fill="#000">${circ}</g></mask>`+
+      `<mask id="${id}r" ${box}>${rect} fill="#000"/><g fill="#fff" stroke="#fff" stroke-width="${W}" stroke-linejoin="round">${circ}</g><g fill="#000">${circ}</g></mask>`+
+      `<filter id="${id}f" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feFlood flood-color="#e8344f"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs>`;
+    const art=h.slice(open,close);
+    return h.slice(0,open)+m+`<g mask="url(#${id})">`+art+`</g><g mask="url(#${id}r)" filter="url(#${id}f)">`+art+'</g></svg>';
+  };
+  // 魔鬼鱼是一张图片，用遮罩挖缺口
+  // 缺口位置都在魔鬼鱼身体上（透明处挖了看不出来）；每个缺口由三个圆组成，边缘带齿
+  const MANTASPOTS=[[55,55],[40,68],[70,62]];
+  const mantaBites=(h,p,n)=>{
+    const k=n>=3?MANTASPOTS:[MANTASPOTS[hashOf(p.id)%3]];
+    const hole=(x,y,r)=>`radial-gradient(circle at ${x}% ${y}%,transparent 0 ${r}%,#000 ${(r+.6).toFixed(1)}%)`;
+    const g=k.map(q=>[hole(q[0],q[1],5.2),hole(q[0]-4,q[1]+1.5,3),hole(q[0]+4,q[1]+1.5,3)].join(',')).join(',');
+    return h.replace('<img ',`<img style="-webkit-mask-image:${g};mask-image:${g};-webkit-mask-composite:source-in;mask-composite:intersect" `);
+  };
+  const woundMark=p=>(p.hurt_by||p.hurtBy)==='octopus'&&p.species==='manta'?ink(p.species):'';
+
   function picture(p){
-    if(p.species==='manta') return `<img alt="Manta ray" data-manta="${p.colour}" src="ocean/manta-${p.colour}-d.png">`;
-    return G().art(p.species,p.colour,p.style);
+    let h;
+    if(p.species==='manta') h=`<img alt="Manta ray" data-manta="${p.colour}" src="ocean/manta-${p.colour}-d.png">`;
+    else h=G().art(p.species,p.colour,p.style);
+    if(!p.hurt) return h;
+    if(octoHurt(p)&&p.species!=='manta') return withInk(h,p.species,p.style);   // 被八爪鱼喷：原画墨渍（已带创可贴和抓痕）
+    if(octoHurt(p)) return h;
+    return p.species==='manta'?mantaBites(h,p,p.bot?3:1):withBites(h,p,p.bot?3:1);
   }
   function lv(e){ return G().levelOf(e); }
 
@@ -186,7 +259,7 @@
     const level=lv(p.energy);
     return `<button type="button" class="oc-pet${mine?' oc-me':''}${!mine&&target===p.id?' on':''}" data-pet="${p.id}"${pos?` style="left:${pos[0]}%;top:${pos[1]}%"`:''}>
       ${level<3?'<span class="oc-halo" title="New player protection"></span>':''}
-      <span class="oc-art">${picture(p)}${p.hurt?BITE+'<i class="oc-badge">\u{1FA79}</i>':p.shield?'<i class="oc-badge">\u{1F6E1}\uFE0F</i>':''}</span>
+      <span class="oc-art">${picture(p)}${p.hurt?woundMark(p)+'<i class="oc-badge">\u{1FA79}</i>':p.shield?'<i class="oc-badge">\u{1F6E1}\uFE0F</i>':''}</span>
       <span class="oc-tag">${mine?'You \u00B7 ':''}${esc(p.name)} \u00B7 Lv ${level}</span></button>`;
   }
 
@@ -236,7 +309,7 @@
       <div style="font:700 11px 'Outfit';color:#fff;text-shadow:0 1px 3px #06466b">${hits>=6?'Back tomorrow':hits===5?'Only 1 hit left!':(6-hits)+' hits left'}</div></div>`;
   }
 
-  function me(d){ const p=d.pet||{}; return {id:d.me,species:p.species,colour:p.colour,style:p.style,name:p.nickname||PET_META[p.species].name,energy:d.energy,hurt:!!d.hurt,shield:d.shield}; }
+  function me(d){ const p=d.pet||{}; return {id:d.me,species:p.species,colour:p.colour,style:p.style,name:p.nickname||PET_META[p.species].name,energy:d.energy,hurt:!!d.hurt,hurtBy:d.hurt&&d.hurt.by_species,shield:d.shield}; }
 
   function choice(d){
     const cards=d.cards, hurt=!!d.hurt;
@@ -255,13 +328,14 @@
     if(lv(p.energy)<3) return {info:esc(p.name)+' is a new player and is protected.',btn:'Protected',off:true};
     if(lv(d.energy)<3) return {info:'Reach Level 3 before you bite classmates.',btn:'Level 3 needed',off:true};
     if(hurt) return {info:'Heal your buddy first.',btn:'Heal first',off:true};
-    if(p.hurt||p.bitten_today) return {info:esc(p.name)+' was already bitten. Pick another one.',btn:'Already bitten',off:true};
+    if(p.bot&&p.bitten_today) return {info:'You already bit '+esc(p.name)+' today. Try another one.',btn:'Bitten today',off:true};
+    if(!p.bot&&(p.hurt||p.bitten_today)) return {info:esc(p.name)+' was already bitten. Pick another one.',btn:'Already bitten',off:true};
     return cards>0?{info:'Target: '+esc(p.name)+(p.shield?' (has a shield).':'.'),btn:'Bite '+esc(p.name)}:{info:'Get 4 of 5 in S&T to earn an attack card.',btn:'No attack cards',off:true};
   }
 
   function logText(l){
     const who=l.mine?'You':esc(l.who);
-    if(l.target==='pet'){
+    if(l.target==='pet'||/^bot/.test(l.target||'')){
       const v=l.me_bitten?'you':esc(l.victim);
       return l.blocked?`\u{1F6E1}\uFE0F ${v==='you'?'Your':v+'\u2019s'} shield blocked ${l.mine?'your':who+'\u2019s'} bite`:`\u{1F988} ${who} bit ${v}`;
     }
@@ -297,13 +371,13 @@
         <button type="button" class="sea-mute oc-sound" data-act="sound" aria-label="${G().muted()?'Turn sound on':'Turn sound off'}">${G().muted()?'\u{1F507}':'\u{1F50A}'}</button>
         <button type="button" class="oc-log" data-act="log">\u{1F4DC} Battle Log</button>
         ${titan(d)}
-        ${(d.others||[]).slice(0,6).map((p,i)=>petButton(p,false,SLOTS[i])).join('')}
+        ${(d.others||[]).slice(0,7).map((p,i)=>petButton(p,false,SLOTS[i])).join('')}
         ${petButton(mine,true)}
         ${skill?`<button type="button" class="oc-skill" data-act="skill">\u2728 ${skill[0]}</button>`:''}
         ${robot('mini',d)}${robot('x',d)}
         ${chomp?`<div class="oc-chomp" role="status">${chomp}</div>`:''}
       </div>
-      ${d.hurt?`<div class="oc-box oc-hurt"><b>Ouch! ${esc(d.hurt.by)} bit you.</b><div>Get 5 right in Cloze or S&amp;T to heal: <b>${d.hurt.done} / 5</b></div><div style="font-size:13px">Your level and energy are safe. Heal to get a shield and +10 energy.</div><button type="button" class="sea-btn" data-go="cloze" style="margin-top:8px;width:100%">Answer to heal</button></div>`:''}
+      ${d.hurt?`<div class="oc-box oc-hurt"><b>${d.hurt.by_species==='octopus'?'Yuck! '+esc(d.hurt.by)+' squirted ink on you.':'Ouch! '+esc(d.hurt.by)+' bit you.'}</b><div>Get 5 right in Cloze or S&amp;T to heal: <b>${d.hurt.done} / 5</b></div><div style="font-size:13px">Your level and energy are safe. Heal to get a shield and +10 energy.${d.hurt.by_species==='octopus'?' The ink washes off when you heal.':''}</div><button type="button" class="sea-btn${repairOpen?'':' sea-breathe'}" data-act="repair" style="margin-top:8px;width:100%">\u{1F527} Repair at the pump</button>${repairOpen?`<div style="font-size:13px;margin-top:8px;text-align:center"><b>Pick a pump:</b></div><div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="sea-btn" data-go="cloze" style="flex:1">Cloze</button><button type="button" class="sea-btn" data-go="synthesis" style="flex:1">S&amp;T</button></div>`:''}</div>`:''}
       <div class="oc-box oc-energy"><div class="oc-row">
         <div class="oc-lv">${small(G().art(mine.species,mine.colour,mine.style))}Lv ${level} now</div>
         <div style="flex:1;min-width:0"><div class="sea-row"><span>\u26A1 Energy</span><span style="color:#5b41ec">${d.energy}${next?' / '+next:''}</span></div>
@@ -324,6 +398,7 @@
       if(a==='attack') return attack();
       if(a==='skill') return useSkill();
       if(a==='help') return startTour();
+      if(a==='repair'){ repairOpen=!repairOpen; draw(); return; }
       if(a==='sound') return window.Game.toggleMute();
       panel=panel===a?null:a; draw();
       const last=box.querySelector('.oc-list'); if(last) last.scrollIntoView({block:'nearest'});
@@ -396,6 +471,12 @@
     art.insertAdjacentHTML('beforeend','<i class="oc-mad">\u{1F4A2}</i>'+(fierce==='windup'?'<i class="oc-charge"></i><i class="oc-grr">GRRR!</i>':''));
   }
   const pause=ms=>new Promise(r=>setTimeout(r,ms));
+  const STYLE={
+    octopus:{words:['SPLAT!','SQUIRT!','INK BOMB!!'],pow:'\u{1F4A5}',bits:['\u{1F7E3}','\u{1F7E3}','\u2728']},
+    shark:{words:['BONK!','WHAM!','HAMMER SMASH!!'],pow:'\u{1F4A5}',bits:['\u2B50','\u{1F4AB}','\u2728']},
+    manta:{words:['SLAP!','WHAP!','BELLY SLAM!!'],pow:'\u{1F44B}',bits:['\u{1F4A6}','\u{1F4A7}','\u2728']},
+    jellyfish:{words:['WRAP!','STING!','VENOM!!'],pow:'\u{1F49C}',bits:['\u{1F49C}','\u{1F52E}','\u2728']},
+    other:{words:['CHOMP!','CRUNCH!','SMASH!!'],pow:'\u{1F4A5}',bits:['\u2699\uFE0F','\u{1F529}','\u2728']}};
   // 三连击：从三个方向扑咬，最后一下是大招。算一次攻击
   async function pounce(t,blocked){
     const box=el(); if(!box) return;
@@ -408,20 +489,51 @@
     const go=(px,py,r,k)=>{ px=Math.max(78,Math.min(sea.clientWidth-78,px)); py=Math.max(70,Math.min(sea.clientHeight-85,py)); pet.style.transform=`translate(${Math.round(px-cx)}px,${Math.round(py-cy)}px) rotate(${r}deg) scale(${k})`; };
     const put=(cls,text,px,py)=>{ const n=document.createElement('div'); n.className=cls; n.textContent=text; n.style.left=Math.round(px)+'px'; n.style.top=Math.round(py)+'px'; sea.appendChild(n); setTimeout(()=>n.remove(),900); return n; };
     const keepIn=v=>Math.max(75,Math.min(sea.clientWidth-75,v));
-    const hits=blocked?[[0,0,0,'CLANG!']]:[[-55,-15,28,'CHOMP!'],[55,-40,-32,'CRUNCH!'],[0,-10,0,'SMASH!!']];
+    // 每种伙伴有自己的攻击动画（只是画面，规则不变）：八爪鱼喷墨、锤头鲨冲撞、魔鬼鱼拍打、水母缠住注毒；其余照旧三连咬
+    const sp=(G().data().pet||{}).species;
+    const S=STYLE[sp]||STYLE.other;
+    const base=sp==='manta'?[[-60,-5,38],[60,-5,-38],[0,-10,0]]:[[-55,-15,28],[55,-40,-32],[0,-10,0]];
+    const hits=blocked?[[0,0,0,'CLANG!']]:base.map((h,i)=>[h[0],h[1],h[2],S.words[i]]);
+    const squirtInk=async(i,last)=>{
+      const dx=x-cx, dy=y-cy, len=Math.max(1,Math.hypot(dx,dy));
+      go(cx-dx/len*16,cy-dy/len*16,0,.9); await pause(130);
+      const jet=document.createElement('div'); jet.className='oc-jet'; const off=Math.min(44,len*.4), jx=cx+dx/len*off, jy=cy+dy/len*off; jet.style.left=jx+'px'; jet.style.top=(jy-(last?20:12))+'px'; jet.style.width=Math.round(len-off)+'px'; jet.style.height=(last?40:24)+'px'; jet.style.rotate=Math.atan2(dy,dx)+'rad'; sea.appendChild(jet);
+      G().sfx('bite');
+      await pause(300); jet.remove(); go(cx,cy,0,1.05);
+    };
+    const ram=async(i,last)=>{
+      const side=(x>sea.clientWidth/2?-1:1)*(i%2?-1:1);
+      go(keepIn(x+side*210),y,0,1); await pause(i?280:330);
+      go(x-side*34,y,0,last?1.4:1.15); await pause(225);
+    };
+    const wrapFoe=async(i,last)=>{
+      go(x,y-38,0,last?1.55:1.3); await pause(260);
+      const w=put('oc-wrap','',x,y); if(last){ w.style.width=w.style.height='190px'; w.style.margin='-95px'; }
+      foe.classList.add('oc-venom'); setTimeout(()=>foe.classList.remove('oc-venom'),1600);
+      await pause(225);
+    };
     for(let i=0;i<hits.length;i++){
       if(!pet.isConnected) return;
       const [ox,oy,rot,word]=hits[i], last=i===hits.length-1;
-      if(i){ go(keepIn(x-ox*1.8),y-150-(last?50:0),last?-360:-rot,last?1.25:1); await pause(last?430:250); }
-      go(x+ox,y+oy,rot,last?1.2:1);
-      await pause(225);
+      if(sp==='octopus') await squirtInk(i,last);
+      else if(sp==='shark') await ram(i,last);
+      else if(sp==='jellyfish') await wrapFoe(i,last);
+      else{
+        if(i){ go(keepIn(x-ox*1.8),y-150-(last?50:0),last?-360:-rot,last?1.25:1); await pause(last?430:250); }
+        go(x+ox,y+oy,rot,last?1.2:1);
+        await pause(225);
+      }
       G().sfx(last&&!blocked?'boom':'bite');
       sea.classList.remove('oc-quake'); void sea.offsetWidth; sea.classList.add('oc-quake');
       foe.classList.remove('oc-hit'); void foe.offsetWidth; foe.classList.add('oc-hit');
-      put('oc-pow','\u{1F4A5}',x,y).style.fontSize=(last?150:80)+'px';
+      put('oc-pow',blocked?'\u{1F4A5}':S.pow,x,y).style.fontSize=(last?150:80)+'px';
       put('oc-word',word,Math.max(95,Math.min(sea.clientWidth-95,x+ox*.6)),y-95);
       const bits=last?16:7;
-      for(let k=0;k<bits;k++){ const b=put('oc-bit',['\u2699\uFE0F','\u{1F529}','\u2728'][k%3],x,y), a=k/bits*Math.PI*2+i; b.style.setProperty('--x',Math.round(Math.cos(a)*(last?150:85))+'px'); b.style.setProperty('--y',Math.round(Math.sin(a)*(last?130:75))+'px'); }
+      for(let k=0;k<bits;k++){ const b=put('oc-bit',S.bits[k%3],x,y), a=k/bits*Math.PI*2+i; b.style.setProperty('--x',Math.round(Math.cos(a)*(last?150:85))+'px'); b.style.setProperty('--y',Math.round(Math.sin(a)*(last?130:75))+'px'); }
+      if(sp==='octopus'){
+        const sp2=put('oc-splat','',x+(i-1)*18,y+(i-1)*10); sp2.style.width=sp2.style.height=(last?130:i?95:70)+'px';
+        if(last&&!blocked){ const art=foe.querySelector('.oc-art'); if(art&&!art.querySelector('.oc-ink,.oc-inkimg')){ const fo=(G().data().others||[]).find(o=>o.id===t)||{}, svg=art.querySelector('svg'), im=inkImg(fo.species,fo.style); if(svg&&im) svg.insertAdjacentHTML('beforeend',im); else art.insertAdjacentHTML('beforeend',ink(fo.species)); } }
+      }
       if(last&&!blocked) put('oc-flash','',0,0).style.cssText='';
       await pause(last?330:260);
     }
@@ -604,7 +716,7 @@
     if(busy||!target) return;
     hush(); busy=true; fierce='windup'; draw(); G().sfx('roar');
     const windup=pause(1400);
-    const t=target, npc=t==='mini'||t==='x'||t==='titan';
+    const t=target, npc=t==='mini'||t==='x'||t==='titan'||/^bot\d+$/.test(t);
     try{
       const r=await sbFetch('rpc/ocean_attack',{method:'POST',body:{p_target:npc?t:'pet',p_victim:npc?null:t}});
       await windup;
@@ -612,7 +724,8 @@
       fierce=null;
       if(!r||!r.ok){ G().toast((r&&r.msg)||'That did not work. Please try again.','soft'); await G().refresh(); }
       else{
-        G().set(r.state);
+        let st=r.state; try{ const v=await sbFetch('rpc/ocean_state_v2',{method:'POST',body:{}}); if(v&&v.others) st=v; }catch(e){}
+        G().set(st);
         chomp=r.blocked?'\u{1F6E1}\uFE0F Blocked by a shield!':r.defeated?'Titan defeated! +15 energy':sneaky===true?'Sneak hit! +5 energy':'Chomp! +5 energy';
         if(npc) broke=t;
         if(r.blocked) G().play('soft'); else if(r.defeated) setTimeout(()=>G().play('energy'),600);
@@ -627,7 +740,7 @@
     const box=document.createElement('div');
     box.className='oc'; box.id='ocean'; box.setAttribute('role','dialog'); box.setAttribute('aria-label','My Ocean');
     document.body.appendChild(box);
-    target=null; panel=null; chomp=''; broke=null; fierce=null; clearSneak();
+    target=null; panel=null; repairOpen=false; chomp=''; broke=null; fierce=null; clearSneak();
     draw();
     await G().refresh(true); draw();
     const d=G().data(); if(el()&&d&&d.pet&&!seen()) startTour();
