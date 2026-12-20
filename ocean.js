@@ -395,7 +395,7 @@
     box.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
       const a=b.dataset.act;
       if(a==='close') return close();
-      if(a==='attack') return attack();
+      if(a==='attack') return (mine.species==='jellyfish'&&isClassmate(target))?startSneak():attack();
       if(a==='skill') return useSkill();
       if(a==='help') return startTour();
       if(a==='repair'){ repairOpen=!repairOpen; draw(); return; }
@@ -624,11 +624,12 @@
       sea.appendChild(b); setTimeout(()=>b.remove(),600);
     },45);
   }
+  const isClassmate=t=>!!t&&!/^(mini|x|titan)$/.test(t); // 同学（包括看起来像同学的假玩家）
   function sneakTarget(d){
     const free=k=>k==='titan'?d.titan.hits<6:(d.hit_today||[]).indexOf(k)<0;
     if((target==='mini'||target==='x'||target==='titan')&&free(target)) return target;
     // 选了同学：能咬就偷袭同学（隐身 → 绕到身后 → 咬伤）；不能咬就告诉她为什么，再改去练习 Roby
-    if(target&&target!==d.me){ const c=choice(d); if(!c.off&&d.cards>0) return target; if(c.off&&c.btn!=='Pick a target') G().toast(c.info.replace(/<[^>]*>/g,''),'soft'); }
+    if(target&&target!==d.me){ const c=choice(d); if(!c.off&&d.cards>0) return target; if(c.off&&c.btn!=='Pick a target') G().toast(c.info.replace(/<[^>]*>/g,''),'soft'); return null; }
     return ['mini','x','titan'].find(free)||null;
   }
   function startSneak(){
