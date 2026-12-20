@@ -10,7 +10,7 @@
   const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Shark Patrol','patrol'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible Sneak Attack','vanish'],manta:['Belly Flip','flip']};
   const FRAMES=[['d',-1],['a',-1],['b',-1],['c',1],['b',1],['a',1],['d',1]];
   const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53],[36,22]];
-  let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], repairOpen=false, fierce=null, demo=null, talk=null, talkTimer=0;
+  let view=0, target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], repairOpen=false, fierce=null, demo=null, talk=null, talkTimer=0;
 
   const css=`
   .oc{position:fixed;inset:0;z-index:390;background:#f6f5fc;overflow-y:auto;color:#211747;font-family:'Outfit',sans-serif}
@@ -20,6 +20,20 @@
   .oc-head b{font-size:19px}
   .oc-cards{font-weight:800;font-size:13px;background:#e0245e;border-radius:99px;padding:5px 10px;white-space:nowrap}
   .oc-sea{position:relative;height:clamp(540px,72vh,780px);flex:none;overflow:hidden;background:#1fb3e8 url(ocean/bg.jpg) center bottom/cover no-repeat}
+  .oc-crab{position:absolute;left:44%;bottom:1%;width:22%;pointer-events:none}
+  .oc-crab svg{display:block;width:100%;height:auto}
+  .oc-crab .cr{animation:ocPeek 20s ease-in-out infinite;transform-box:fill-box}
+  .oc-crab .ey{animation:ocEye 1.4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+  @keyframes ocPeek{0%,58%{transform:translateY(46px)}64%,80%{transform:translateY(0)}86%,100%{transform:translateY(46px)}}
+  @keyframes ocEye{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+  .oc-world{position:absolute;inset:0;transition:transform .9s ease,opacity .9s;transform-origin:50% 100%}
+  .oc-sea[data-view="1"]{background-size:auto 165%;background-position:center bottom}
+  .oc-sea[data-view="1"] .oc-world{transform:scale(1.2);transform-origin:50% 60%}
+  .oc-sea[data-view="2"]{background-size:auto 165%;background-position:center top}
+  .oc-sea[data-view="2"] .oc-world{transform:scale(.8);transform-origin:50% 40%}
+  .oc-sea[data-view="2"]::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 55%),repeating-linear-gradient(105deg,rgba(255,255,255,.14) 0 22px,rgba(255,255,255,0) 22px 70px)}
+  .oc-sea[data-view="1"]::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,rgba(0,30,80,.35),rgba(0,30,80,0) 60%)}
+  .oc-viewbtn{position:absolute;left:8px;top:54px;z-index:5;border:0;border-radius:99px;background:rgba(255,255,255,.9);color:#211747;font:700 12px 'Outfit',sans-serif;padding:7px 10px;cursor:pointer;box-shadow:0 2px 6px rgba(10,50,110,.3)}
   .oc-pet{position:absolute;width:28%;display:flex;flex-direction:column;align-items:center;gap:2px;border:3px solid transparent;border-radius:16px;background:none;padding:2px;cursor:pointer;font-family:'Outfit',sans-serif}
   .oc-pet.on{border-color:#e0245e;background:rgba(255,255,255,.18)}
   .oc-me{left:29%;top:44%;width:42%;z-index:1}
@@ -361,6 +375,43 @@
     dmFirst=false;
     pick.forEach((l,i)=>dmItems.push({html:logText(l),mine:!!(l.mine||l.me_bitten),note:l.note!=null,row:dmRow++%4,start:now+i*1500}));
   }
+  // 同学们在海里悠闲地游来游去：每只一条自己的慢路线，重画后接着游，不会跳回原位
+  const T0=performance.now();
+  const hashId=id=>{ let h=0; for(const ch of id) h=(h*31+ch.charCodeAt(0))>>>0; return h; };
+  function paintDrift(box){
+    if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const sea=box.querySelector('.oc-sea'); if(!sea||!sea.animate) return;
+    const W=sea.clientWidth, H=sea.clientHeight; if(!W||!H) return;
+    const d=G().data()||{}, sp={}; (d.others||[]).forEach(p=>sp[p.id]=p.species);
+    const els={}; box.querySelectorAll('.oc-world .oc-pet[data-pet]:not(.oc-me)').forEach(b=>{ if(!/^(mini|x|titan)$/.test(b.dataset.pet)) els[b.dataset.pet]=b; });
+    const ids=Object.keys(els), SHARKS=/^(shark|reefshark)$/;
+    const routeOf=id=>{
+      const b=els[id], L=b.offsetLeft, T=b.offsetTop, w=b.offsetWidth, ht=b.offsetHeight;
+      let h=hashId(id); const rnd=()=>{ h=(h*1664525+1013904223)>>>0; return h/4294967296; };
+      const minX=-Math.min(L-4,W*.3), maxX=Math.min(W-w-L-4,W*.3), minY=-Math.min(T-40,H*.18), maxY=Math.min(H-ht-T-4,H*.18);
+      const pts=[[0,0]]; for(let i=0;i<4;i++) pts.push([minX+rnd()*(maxX-minX), minY+rnd()*(maxY-minY)]); pts.push([0,0]);
+      return {pts, dur:(46+rnd()*30)*1000, L, T};
+    };
+    const fishes=ids.filter(id=>sp[id]==='fish'), taken={};
+    const run=(id,pts,dur,lag)=>{
+      const b=els[id], n=pts.length-1;
+      const kf=pts.map((p,i)=>({translate:p[0]+'px '+p[1]+'px',offset:i/n}));
+      const flips=pts.map((p,i)=>({scale:(i<n&&pts[i+1][0]<p[0])?'-1 1':'1 1',offset:i/n,easing:'steps(1,end)'}));
+      flips.push({scale:flips[n-1].scale,offset:1});
+      const t=((performance.now()-T0-lag)%dur+dur)%dur;
+      const a=b.animate(kf,{duration:dur,iterations:Infinity,easing:'ease-in-out'}); a.currentTime=t;
+      const art=b.querySelector('.oc-art'); if(art){ const f=art.animate(flips,{duration:dur,iterations:Infinity}); f.currentTime=t; }
+    };
+    // 鲨鱼没事就追小鱼：追的路线就是小鱼走过的路，晚几秒；小鱼游得快一点，总是追不上
+    ids.filter(id=>SHARKS.test(sp[id]||'')).forEach((id,k)=>{
+      if(!fishes.length) return;
+      const prey=fishes[k%fishes.length], pr=routeOf(prey), me=routeOf(id), dur=pr.dur*.8;
+      const pts=pr.pts.map(p=>[pr.L+p[0]-me.L, pr.T+p[1]-me.T]);
+      run(id,pts,dur,3500+k*1500); taken[id]=1;
+      if(!taken[prey]){ run(prey,pr.pts,dur,0); taken[prey]=1; }
+    });
+    ids.forEach(id=>{ if(taken[id]) return; const r=routeOf(id); run(id,r.pts,r.dur,0); });
+  }
   function paintDan(box){
     const sea=box&&box.querySelector('.oc-sea'); if(!sea) return;
     const old=sea.querySelector('.oc-dan'); if(old) old.remove();
@@ -409,15 +460,16 @@
     const noCards=d.cards<1;
     box.innerHTML=`<div class="oc-in">
       <div class="oc-head"><button type="button" data-act="close">\u2039 Practice</button><b>My Ocean</b><button type="button" data-act="help" aria-label="How to play">? Help</button><span class="oc-cards">Attack cards: ${d.cards}</span></div>
-      <div class="oc-sea">
+      <div class="oc-sea" data-view="${view}">
+        <button type="button" class="oc-viewbtn" data-act="view" aria-label="Change camera view">\u{1F3A5} ${['Side view','Seabed view','Surface view'][view]}</button>
         <button type="button" class="sea-mute oc-sound" data-act="sound" aria-label="${G().muted()?'Turn sound on':'Turn sound off'}">${G().muted()?'\u{1F507}':'\u{1F50A}'}</button>
         <button type="button" class="oc-log" data-act="log">\u{1F4DC} Battle Log</button>
         <button type="button" class="oc-dmbtn" data-act="dm" aria-label="${dmOff?'Show live comments':'Hide live comments'}">${dmOff?'\u{1F4AC}\u2715':'\u{1F4AC}'}</button>
-        ${titan(d)}
+        <div class="oc-world"><div class="oc-crab" aria-hidden="true"><svg viewBox="0 0 120 70"><g class="cr" style="animation-delay:-${(((performance.now()-T0)/1000)%20).toFixed(1)}s"><path d="M30 44 q-14-6-12-20 q10 2 14 12z" fill="#e8553d" stroke="#8d2a1c" stroke-width="2.5" stroke-linejoin="round"/><path d="M92 46 q14-4 14-18 q-10 0-15 10z" fill="#e8553d" stroke="#8d2a1c" stroke-width="2.5" stroke-linejoin="round"/><circle cx="62" cy="40" r="24" fill="#ffb574" stroke="#a8541e" stroke-width="3"/><path d="M62 40 m-4 0 a6 6 0 1 1 6 6 a12 12 0 1 1 -12 -12 a18 18 0 1 1 18 18" fill="none" stroke="#a8541e" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="38" cy="52" rx="16" ry="11" fill="#e8553d" stroke="#8d2a1c" stroke-width="2.5"/><g class="ey"><path d="M32 44 v-14" stroke="#8d2a1c" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="27" r="6" fill="#fff" stroke="#8d2a1c" stroke-width="2.5"/><circle cx="33" cy="27" r="2.4" fill="#1f2b47"/></g><g class="ey" style="animation-delay:-.5s"><path d="M44 45 v-14" stroke="#8d2a1c" stroke-width="3" stroke-linecap="round"/><circle cx="44" cy="28" r="6" fill="#fff" stroke="#8d2a1c" stroke-width="2.5"/><circle cx="45" cy="28" r="2.4" fill="#1f2b47"/></g></g><path d="M0 70 q12-26 40-22 q18-8 40 0 q28-4 40 22z" fill="#e6c98a" stroke="#c9a766" stroke-width="2.5"/></svg></div>${titan(d)}
         ${(d.others||[]).slice(0,7).map((p,i)=>petButton(p,false,SLOTS[i])).join('')}
         ${petButton(mine,true)}
         ${skill?`<button type="button" class="oc-skill" data-act="skill">\u2728 ${skill[0]}</button>`:''}
-        ${robot('mini',d)}${robot('x',d)}
+        ${robot('mini',d)}${robot('x',d)}</div>
         ${chomp?`<div class="oc-chomp" role="status">${chomp}</div>`:''}
       </div>
       ${d.hurt?`<div class="oc-box oc-hurt"><b>${d.hurt.by_species==='octopus'?'Yuck! '+esc(d.hurt.by)+' squirted ink on you.':'Ouch! '+esc(d.hurt.by)+' bit you.'}</b>${noteText(d.hurt.note)?`<div class="oc-hnote">\u{1F4AC} \u201C${noteText(d.hurt.note)}\u201D</div>`:''}<div>Get 5 right in Cloze or S&amp;T to heal: <b>${d.hurt.done} / 5</b></div><div style="font-size:13px">Your level and energy are safe. Heal to get a shield and +10 energy.${d.hurt.by_species==='octopus'?' The ink washes off when you heal.':''}</div><button type="button" class="sea-btn${repairOpen?'':' sea-breathe'}" data-act="repair" style="margin-top:8px;width:100%">\u{1F527} Repair at the pump</button>${repairOpen?`<div style="font-size:13px;margin-top:8px;text-align:center"><b>Pick a pump:</b></div><div style="display:flex;gap:8px;margin-top:6px"><button type="button" class="sea-btn" data-go="cloze" style="flex:1">Cloze</button><button type="button" class="sea-btn" data-go="synthesis" style="flex:1">S&amp;T</button></div>`:''}</div>`:''}
@@ -441,8 +493,9 @@
       if(a==='close') return close();
       if(a==='noteskip'){ noteFor=null; return draw(); }
       if(a==='dm'){ dmOff=!dmOff; try{ localStorage.setItem('oc-dm-off',dmOff?'1':'0'); }catch(e){} if(!dmOff){ dmItems.length=0; dmSeen.clear(); dmFirst=true; } return draw(); }
-      if(a==='attack'){ if(!target){ G().toast('Choose your target first: tap a classmate or a Roby in the sea.','soft'); return; } return (mine.species==='jellyfish'&&isClassmate(target))?startSneak():attack(); }
-      if(a==='skill') return useSkill();
+      if(a==='attack'){ if(view){ view=0; draw(); } if(!target){ G().toast('Choose your target first: tap a classmate or a Roby in the sea.','soft'); return; } return (mine.species==='jellyfish'&&isClassmate(target))?startSneak():attack(); }
+      if(a==='view'){ view=(view+1)%3; return draw(); }
+      if(a==='skill'){ if(view){ view=0; draw(); } return useSkill(); }
       if(a==='help') return startTour();
       if(a==='repair'){ repairOpen=!repairOpen; draw(); return; }
       if(a==='sound') return window.Game.toggleMute();
@@ -450,7 +503,7 @@
       const last=box.querySelector('.oc-list'); if(last) last.scrollIntoView({block:'nearest'});
     });
     if(mine.species==='manta') drag(box.querySelector('.oc-me img'),mine.colour);
-    paintDan(box);
+    paintDan(box); paintDrift(box);
     if(noteFor){ const nb=box.querySelector('#oc-note'); if(nb) nb.scrollIntoView({block:'nearest'}); }
     paintSneak();
     paintFierce();
@@ -855,7 +908,7 @@
     box.className='oc'; box.id='ocean'; box.setAttribute('role','dialog'); box.setAttribute('aria-label','My Ocean');
     document.body.appendChild(box);
     G().ambient(true);
-    target=null; panel=null; repairOpen=false; chomp=''; broke=null; fierce=null; clearSneak(); noteFor=null; dmSeen.clear(); dmItems.length=0; dmFirst=true;
+    view=0; target=null; panel=null; repairOpen=false; chomp=''; broke=null; fierce=null; clearSneak(); noteFor=null; dmSeen.clear(); dmItems.length=0; dmFirst=true;
     draw();
     await G().refresh(true); draw();
     const d=G().data(); if(el()&&d&&d.pet&&!seen()){ if((d.energy||0)>0||await seenOnAccount()){ try{ localStorage.setItem(seenKey(),'1'); }catch(e){} } else if(el()) startTour(); }
