@@ -441,7 +441,7 @@
       if(a==='close') return close();
       if(a==='noteskip'){ noteFor=null; return draw(); }
       if(a==='dm'){ dmOff=!dmOff; try{ localStorage.setItem('oc-dm-off',dmOff?'1':'0'); }catch(e){} if(!dmOff){ dmItems.length=0; dmSeen.clear(); dmFirst=true; } return draw(); }
-      if(a==='attack') return (mine.species==='jellyfish'&&isClassmate(target))?startSneak():attack();
+      if(a==='attack'){ if(!target){ G().toast('Choose your target first: tap a classmate or a Roby in the sea.','soft'); return; } return (mine.species==='jellyfish'&&isClassmate(target))?startSneak():attack(); }
       if(a==='skill') return useSkill();
       if(a==='help') return startTour();
       if(a==='repair'){ repairOpen=!repairOpen; draw(); return; }
@@ -737,7 +737,7 @@
     if((target==='mini'||target==='x'||target==='titan')&&free(target)) return target;
     // 选了同学：能咬就偷袭同学（隐身 → 绕到身后 → 咬伤）；不能咬就告诉她为什么，再改去练习 Roby
     if(target&&target!==d.me){ const c=choice(d); if(!c.off&&d.cards>0) return target; if(c.off&&c.btn!=='Pick a target') G().toast(c.info.replace(/<[^>]*>/g,''),'soft'); return null; }
-    return ['mini','x','titan'].find(free)||null;
+    G().toast('Choose your target first: tap a classmate in the sea.','soft'); return null;
   }
   function startSneak(){
     const d=G().data(); if(sneak||busy||!d) return;
