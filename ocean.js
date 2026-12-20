@@ -338,7 +338,7 @@
     if(hurt) return {info:'Heal your buddy first.',btn:'Heal first',off:true};
     if(p.bot&&p.bitten_today) return {info:'You already bit '+esc(p.name)+' today. Try another one.',btn:'Bitten today',off:true};
     if(!p.bot&&(p.hurt||p.bitten_today)) return {info:esc(p.name)+' was already bitten. Pick another one.',btn:'Already bitten',off:true};
-    return cards>0?{info:'Target: '+esc(p.name)+(p.shield?' (has a shield).':'.'),btn:'Bite '+esc(p.name)}:{info:'Get 4 of 5 in S&T to earn an attack card.',btn:'No attack cards',off:true};
+    return cards>0?{info:'Target: '+esc(p.name)+(p.shield?' (has a shield).':'.'),btn:(d.pet&&d.pet.species==='jellyfish'?'\u{1F47B} Sneak up on ':'Bite ')+esc(p.name)}:{info:'Get 4 of 5 in S&T to earn an attack card.',btn:'No attack cards',off:true};
   }
 
   // 同学之间的留言：只能从这 8 句里选（数据库里也只存 0–7 的编号，所以不会出现别的内容）
@@ -746,7 +746,7 @@
     const still=matchMedia('(prefers-reduced-motion:reduce)').matches, t=900+(still?0:DASH);
     if(!still) later(900,()=>{ sneak.phase='dash'; draw(); G().sfx('zoom'); });
     later(t,()=>{ sneak.phase='swim'; draw(); });
-    later(t+700,()=>{ if(!sneak.to) return boo(); sneak.phase='ready'; draw(); later(7000,boo); });
+    later(t+700,()=>{ if(!sneak.to) return boo(); sneak.phase='ready'; draw(); later(12000,boo); });
   }
   function boo(){
     if(!sneak) return;
