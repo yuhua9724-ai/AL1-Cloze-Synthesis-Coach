@@ -215,7 +215,7 @@
   const octoHurt=p=>!!p.hurt&&(p.hurt_by||p.hurtBy)==='octopus';
   // 被咬：真的从动物身上咬掉一块（沿轮廓挖出带齿的缺口，露出背景），不再贴一个浮在外面的图标
   // 缺口位置按每种生物每种头型预先算在轮廓边缘上；假同学没人帮它们答题，永远不会恢复，身上有3个缺口
-  const BITEPTS={"fish-0":[[67.1,66.0,80],[46.0,62.5,125],[57.6,12.5,-100]],"shark-0":[[109.9,169.6,100],[64.3,4.0,-125],[209.5,129.1,25]],"shark-1":[[109.8,169.7,100],[64.3,4.5,-125],[209.5,129.3,25]],"shark-2":[[109.8,169.7,100],[64.3,4.5,-125],[209.5,129.2,25]],"octopus-0":[[95.5,28.9,-40],[24.6,29.2,-140],[107.7,71.5,15]],"octopus-1":[[89.7,37.8,-40],[30.4,38.1,-140],[108.4,75.7,15]],"octopus-2":[[98.0,25.5,-40],[22.1,25.9,-140],[107.4,70.2,15]],"jellyfish-0":[[95.9,29.9,-40],[24.1,30.3,-140]],"jellyfish-1":[[91.2,37.0,-40],[28.4,37.3,-140]],"reefshark-0":[[84.7,71.9,80],[67.8,65.7,125],[83.2,31.7,-80]]};
+  const BITEPTS={"fish-0":[[67.1,66.0,80],[46.0,62.5,125],[57.6,12.5,-100]],"shark-0":[[109.9,169.6,100],[64.3,4.0,-125],[209.5,129.1,25]],"shark-1":[[109.8,169.7,100],[64.3,4.5,-125],[209.5,129.3,25]],"shark-2":[[109.8,169.7,100],[64.3,4.5,-125],[209.5,129.2,25]],"octopus-0":[[95.5,28.9,-40],[24.6,29.2,-140],[107.7,71.5,15]],"octopus-1":[[89.7,37.8,-40],[30.4,38.1,-140],[108.4,75.7,15]],"octopus-2":[[98.0,25.5,-40],[22.1,25.9,-140],[107.4,70.2,15]],"jellyfish-0":[[95.9,29.9,-40],[24.1,30.3,-140]],"jellyfish-1":[[91.2,37.0,-40],[28.4,37.3,-140]],"reefshark-0":[[84.7,71.9,80],[67.8,65.7,125],[119.4,36.5,-75]]};
   let bmUid=0;
   const hashOf=v=>[...String(v||'')].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
   const biteCircles=(x,y,ang,r)=>{ const a=ang*Math.PI/180, ix=-Math.cos(a), iy=-Math.sin(a), tx=-iy, ty=ix, cx=x+ix*r*.3, cy=y+iy*r*.3;
@@ -225,14 +225,21 @@
     if(!pts||!vb) return h;
     const k=n>=pts.length?pts:[pts[hashOf(p.id)%pts.length]], r=Math.max(vb[2],vb[3])*.1, id='oc-bm'+(++bmUid);
     const open=h.indexOf('>')+1, close=h.lastIndexOf('</svg>'); if(open<=0||close<=open) return h;
-    const m=`<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}"><rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}" fill="#fff"/><g fill="#000">${k.map(q=>biteCircles(q[0],q[1],q[2],r)).join('')}</g></mask></defs>`;
-    return h.slice(0,open)+m+`<g mask="url(#${id})">`+h.slice(open,close)+'</g></svg>';
+    const circ=k.map(q=>biteCircles(q[0],q[1],q[2],r)).join(''), W=(r*.34).toFixed(1), box=`maskUnits="userSpaceOnUse" x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}"`, rect=`<rect x="${vb[0]}" y="${vb[1]}" width="${vb[2]}" height="${vb[3]}"`;
+    // 缺口本身：挖掉；缺口边缘：同一张图染成红色，只留下缺口外面一圈细边（红边）
+    const m=`<defs><mask id="${id}" ${box}>${rect} fill="#fff"/><g fill="#000">${circ}</g></mask>`+
+      `<mask id="${id}r" ${box}>${rect} fill="#000"/><g fill="#fff" stroke="#fff" stroke-width="${W}" stroke-linejoin="round">${circ}</g><g fill="#000">${circ}</g></mask>`+
+      `<filter id="${id}f" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feFlood flood-color="#e8344f"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs>`;
+    const art=h.slice(open,close);
+    return h.slice(0,open)+m+`<g mask="url(#${id})">`+art+`</g><g mask="url(#${id}r)" filter="url(#${id}f)">`+art+'</g></svg>';
   };
   // 魔鬼鱼是一张图片，用遮罩挖缺口
-  const MANTASPOTS=[[24,60],[78,52],[52,24]];
+  // 缺口位置都在魔鬼鱼身体上（透明处挖了看不出来）；每个缺口由三个圆组成，边缘带齿
+  const MANTASPOTS=[[55,55],[40,68],[70,62]];
   const mantaBites=(h,p,n)=>{
     const k=n>=3?MANTASPOTS:[MANTASPOTS[hashOf(p.id)%3]];
-    const g=k.map(q=>`radial-gradient(circle at ${q[0]}% ${q[1]}%,transparent 0 8%,#000 8.6%)`).join(',');
+    const hole=(x,y,r)=>`radial-gradient(circle at ${x}% ${y}%,transparent 0 ${r}%,#000 ${(r+.6).toFixed(1)}%)`;
+    const g=k.map(q=>[hole(q[0],q[1],5.2),hole(q[0]-4,q[1]+1.5,3),hole(q[0]+4,q[1]+1.5,3)].join(',')).join(',');
     return h.replace('<img ',`<img style="-webkit-mask-image:${g};mask-image:${g};-webkit-mask-composite:source-in;mask-composite:intersect" `);
   };
   const woundMark=p=>(p.hurt_by||p.hurtBy)==='octopus'&&p.species==='manta'?ink(p.species):'';
