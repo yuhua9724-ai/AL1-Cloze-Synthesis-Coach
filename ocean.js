@@ -832,11 +832,12 @@
     const box=document.createElement('div');
     box.className='oc'; box.id='ocean'; box.setAttribute('role','dialog'); box.setAttribute('aria-label','My Ocean');
     document.body.appendChild(box);
+    G().ambient(true);
     target=null; panel=null; repairOpen=false; chomp=''; broke=null; fierce=null; clearSneak(); noteFor=null; dmSeen.clear(); dmItems.length=0; dmFirst=true;
     draw();
     await G().refresh(true); draw();
     const d=G().data(); if(el()&&d&&d.pet&&!seen()) startTour();
   }
-  function close(){ hush(); stopPractice(); step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); clearSneak(); const b=el(); if(b) b.remove(); }
+  function close(){ G().ambient(false); hush(); stopPractice(); step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); clearSneak(); const b=el(); if(b) b.remove(); }
   window.Ocean={open,close,draw};
 })();

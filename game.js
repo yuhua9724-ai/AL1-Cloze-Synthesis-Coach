@@ -121,9 +121,58 @@
       for(let i=0;i<6;i++){ tone('sine',320,980,i*.48,.18,.12); noise(i*.48,.3,.12,1800); }
     }else{ noise(0,.22,.55,2600); tone('sine',150,45,0,.3,.45); tone('square',1250,820,.04,.12,.09); tone('square',930,610,.13,.14,.07); }
   }
+
+  // 海洋背景声：只在海洋页响。海浪（慢慢涨落的低频水声）、偶尔冒出的小气泡、一段很轻的五声音阶小调。
+  // 全部用浏览器合成，不用音频文件；静音按钮一关就停；切到别的标签页会暂停
+  let amb=null, wantAmb=false;
+  function ambStart(){
+    if(!ac||muted()||amb||!wantAmb) return;
+    if(ac.state==='suspended') ac.resume();
+    const t0=ac.currentTime, master=ac.createGain(), nodes=[], timers=[];
+    master.gain.setValueAtTime(.0001,t0); master.gain.exponentialRampToValueAtTime(1,t0+3); master.connect(ac.destination);
+    const n=ac.sampleRate*6, buf=ac.createBuffer(1,n,ac.sampleRate), data=buf.getChannelData(0); let last=0;
+    for(let i=0;i<n;i++){ last=(last+.02*(Math.random()*2-1))/1.02; data[i]=last*3.2; }
+    const src=ac.createBufferSource(); src.buffer=buf; src.loop=true;
+    const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=480;
+    const wave=ac.createGain(); wave.gain.value=.17;
+    const lfo=ac.createOscillator(), la=ac.createGain(); lfo.frequency.value=.1; la.gain.value=.1; lfo.connect(la); la.connect(wave.gain);
+    const lfo2=ac.createOscillator(), lb=ac.createGain(); lfo2.frequency.value=.1; lb.gain.value=260; lfo2.connect(lb); lb.connect(lp.frequency);
+    src.connect(lp); lp.connect(wave); wave.connect(master);
+    [src,lfo,lfo2].forEach(x=>{ x.start(t0); nodes.push(x); });
+    const note=(f,at,len,vol,type)=>{ const t=ac.currentTime+at, o=ac.createOscillator(), g2=ac.createGain(); o.type=type||'sine'; o.frequency.value=f; g2.gain.setValueAtTime(.0001,t); g2.gain.exponentialRampToValueAtTime(vol,t+Math.min(.08,len/4)); g2.gain.exponentialRampToValueAtTime(.0001,t+len); o.connect(g2); g2.connect(master); o.start(t); o.stop(t+len+.05); };
+    const PENT=[261.63,293.66,329.63,392,440,523.25], PADS=[[130.81,196],[110,164.81],[98,146.83],[130.81,196]];
+    let pad=0, bar=0;
+    const tune=()=>{
+      if(!amb) return;
+      if(bar%5===0){ PADS[pad%PADS.length].forEach(f=>note(f,0,9,.022,'triangle')); pad++; }
+      bar++;
+      note(PENT[Math.floor(Math.random()*PENT.length)],0,2.4,.04);
+      if(Math.random()<.35) note(PENT[Math.floor(Math.random()*PENT.length)]*2,.9,1.8,.018);
+      timers.push(setTimeout(tune,1900+Math.random()*1500));
+    };
+    const bubbles=()=>{
+      if(!amb) return;
+      const k=1+Math.floor(Math.random()*3);
+      for(let i=0;i<k;i++){ const f=520+Math.random()*500; const t=ac.currentTime+i*.14, o=ac.createOscillator(), g2=ac.createGain(); o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(f*1.7,t+.11); g2.gain.setValueAtTime(.0001,t); g2.gain.exponentialRampToValueAtTime(.035,t+.02); g2.gain.exponentialRampToValueAtTime(.0001,t+.14); o.connect(g2); g2.connect(master); o.start(t); o.stop(t+.18); }
+      timers.push(setTimeout(bubbles,3500+Math.random()*5000));
+    };
+    amb={master,nodes,timers};
+    timers.push(setTimeout(tune,1200)); timers.push(setTimeout(bubbles,2500));
+  }
+  function ambStop(){
+    const a=amb; if(!a) return; amb=null;
+    a.timers.forEach(clearTimeout);
+    try{ const t=ac.currentTime; a.master.gain.cancelScheduledValues(t); a.master.gain.setValueAtTime(Math.max(a.master.gain.value,.0001),t); a.master.gain.exponentialRampToValueAtTime(.0001,t+.8); }catch(e){}
+    setTimeout(()=>{ a.nodes.forEach(x=>{ try{x.stop();}catch(e){} }); try{a.master.disconnect();}catch(e){} },1000);
+  }
+  function ambient(on){ wantAmb=!!on; if(on) ambStart(); else ambStop(); }
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) ambStop(); else if(wantAmb) ambStart(); });
+  // 第一次点击才解锁声音：页面是点进去的，但保险起见，解锁后补开
+  document.addEventListener('pointerdown',()=>{ if(wantAmb&&!amb) setTimeout(ambStart,50); },true);
   function toggleMute(btn){
     const m=!muted();
     try{ localStorage.setItem('sea-mute',m?'1':'0'); }catch(e){}
+    if(m) ambStop(); else if(wantAmb) ambStart();
     document.querySelectorAll('.sea-mute').forEach(b=>{b.textContent=m?'\u{1F507}':'\u{1F50A}';b.setAttribute('aria-label',m?'Turn sound on':'Turn sound off');});
   }
 
@@ -316,7 +365,7 @@
   }
 
   // 给海洋页面用的工具
-  const kit={sfx,muted,art,play,toast,levelOf,LEVELS,refresh,tile,ICON,data:()=>last,
+  const kit={ambient,sfx,muted,art,play,toast,levelOf,LEVELS,refresh,tile,ICON,data:()=>last,
     set(state){ const nick=last&&last.pet&&last.pet.nickname; state.ocean=true; if(state.pet)state.pet.nickname=nick||state.pet.nickname||''; last=state; render(); }};
   window.Game={firstTry, clozeTip, setTip, refresh, toggleMute, kit, reset(){ last=null;lastUser=null;closeChooser();if(window.Ocean)Ocean.close();render(); }};
 })();
