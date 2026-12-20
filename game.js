@@ -109,6 +109,10 @@
     if(kind==='roar'){
       const g=tone('sawtooth',190,75,0,.75,.22); tone('square',97,52,0,.75,.1); noise(0,.7,.18,700);
       const lfo=ac.createOscillator(), amp=ac.createGain(); lfo.frequency.value=26; amp.gain.value=.11; lfo.connect(amp); amp.connect(g.gain); lfo.start(t); lfo.stop(t+.75);
+    }else if(kind==='rumble'){
+      // 低沉的鲨鱼声：像海底深处传来的闷响，一下一下逼近
+      tone('sine',66,34,0,2.6,.5); tone('sawtooth',92,44,0,2.4,.13); noise(0,2.4,.2,150);
+      [.1,.85,1.6].forEach((at,i)=>{ tone('sine',74-i*6,30,at,.55,.55); noise(at,.35,.28,240); });
     }else if(kind==='beep'){
       [[880,0],[1320,.09],[660,.18]].forEach(([f,at])=>tone('square',f,f*1.02,at,.08,.07));
     }else if(kind==='boom'){

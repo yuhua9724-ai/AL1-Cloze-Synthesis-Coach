@@ -7,7 +7,7 @@
   PET_META.reefshark={name:'Shark',colours:COLOURS,styles:[]};
   BODY.forEach((c,i)=>{ PET_ART['reefshark-'+i+'-0']=NPC.shark.split('#4a5578').join(c).replace(/aria-label="[^"]*"/,'aria-label="Shark"'); });
 
-  const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Speed Charge','dash'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible Sneak Attack','vanish'],manta:['Belly Flip','flip']};
+  const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Shark Patrol','patrol'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible Sneak Attack','vanish'],manta:['Belly Flip','flip']};
   const FRAMES=[['d',-1],['a',-1],['b',-1],['c',1],['b',1],['a',1],['d',1]];
   const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53],[36,22]];
   let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], repairOpen=false, fierce=null, demo=null, talk=null, talkTimer=0;
@@ -673,6 +673,46 @@
     },45);
   }
   const isClassmate=t=>!!t&&!/^(mini|x|titan)$/.test(t); // 同学（包括看起来像同学的假玩家）
+
+  // 鲨鱼巡游：慢悠悠、很威风地绕着整片海游一圈，转身时整条鱼翻面，尾巴微微摆动，身后拖着泡泡，配低沉的鲨鱼声
+  let patrol=null, patrolTrail=0;
+  const PATROL_LEG=2300;
+  function startPatrol(){
+    const box=el(), d=G().data(); if(!box||!d||sneak||busy||patrol) return;
+    const sea=box.querySelector('.oc-sea'), pet=box.querySelector('.oc-me'); if(!sea||!pet) return;
+    const W=sea.clientWidth, H=sea.clientHeight, cx=pet.offsetLeft+pet.offsetWidth/2, cy=pet.offsetTop+pet.offsetHeight/2, rnd=(a,b)=>a+Math.random()*(b-a);
+    const spots=[[.80,.30],[.22,.42],[.78,.66],[.24,.24],[.70,.46]].map(([fx,fy])=>[Math.round(W*fx+rnd(-18,18)-cx),Math.round(H*fy+rnd(-18,18)-cy)]);
+    patrol={path:[[0,0]].concat(spots,[[0,0]]),start:Date.now()};
+    G().sfx('rumble');
+    paintPatrol();
+    setTimeout(()=>{ clearInterval(patrolTrail); patrol=null; draw(); },(patrol.path.length-1)*PATROL_LEG+300);
+  }
+  function paintPatrol(){
+    const box=el(); if(!box||!patrol) return;
+    const sea=box.querySelector('.oc-sea'), pet=box.querySelector('.oc-me'), art=pet&&pet.querySelector('.oc-art'); if(!sea||!pet||!art) return;
+    if(matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    const path=patrol.path, legs=path.length-1, total=legs*PATROL_LEG, el0=Date.now()-patrol.start;
+    if(el0>=total) return;
+    pet.style.transition='none';
+    const moves=path.map(([x,y],i)=>({offset:i/legs,transform:`translate(${x}px,${y}px)`,easing:'ease-in-out'}));
+    const flips=[];
+    for(let i=0;i<legs;i++){
+      const dir=path[i+1][0]>=path[i][0]?1:-1, a=i/legs, b=(i+1)/legs, sw=i%2?-5:5;
+      flips.push({offset:Math.min(1,a+.012),transform:`scaleX(${dir}) rotate(${-sw}deg)`,easing:'ease-in-out'});
+      flips.push({offset:Math.max(0,b-.03),transform:`scaleX(${dir}) rotate(${sw}deg)`,easing:'ease-in-out'});
+      flips.push({offset:b,transform:`scaleX(.06) rotate(0deg)`});
+    }
+    flips.unshift({offset:0,transform:'scaleX(1) rotate(0deg)'}); flips.push({offset:1,transform:'scaleX(1) rotate(0deg)'});
+    const mv=pet.animate(moves,{duration:total,fill:'none'}), fl=art.animate(flips,{duration:total,fill:'none'});
+    mv.currentTime=el0; fl.currentTime=el0;
+    clearInterval(patrolTrail);
+    patrolTrail=setInterval(()=>{
+      if(!patrol||!pet.isConnected) return clearInterval(patrolTrail);
+      const a=art.getBoundingClientRect(), o=sea.getBoundingClientRect();
+      const b=document.createElement('div'); b.className='oc-trail'; b.style.left=(a.left+a.width*.15-o.left)+'px'; b.style.top=(a.top+a.height*.5-o.top)+'px';
+      sea.appendChild(b); setTimeout(()=>b.remove(),700);
+    },160);
+  }
   function sneakTarget(d){
     const free=k=>k==='titan'?d.titan.hits<6:(d.hit_today||[]).indexOf(k)<0;
     if((target==='mini'||target==='x'||target==='titan')&&free(target)) return target;
@@ -757,6 +797,7 @@
     const kind=(SKILL[d.pet.species]||[])[1];
     if(kind==='flip'){ const img=host.querySelector('img'); [5,4,3,2,1,0,1,2,3,4,5,6].forEach((n,i)=>setTimeout(()=>frame(img,d.pet.colour,n),i*130)); return; }
     if(kind==='vanish') return startSneak();
+    if(kind==='patrol') return startPatrol();
     if(sneak) return;
     if(kind==='dash'){ const c='oc-'+kind; host.classList.remove(c); void host.offsetWidth; host.classList.add(c); setTimeout(()=>host.classList.remove(c),3100); return; }
     const bits=[0,1,2].map(i=>{ const s=document.createElement('span'); s.className=kind==='sense'?'oc-ring':'oc-puff'; s.style.animationDelay=(i*.25)+'s'; host.appendChild(s); return s; });
