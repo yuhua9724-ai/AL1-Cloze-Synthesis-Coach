@@ -675,6 +675,8 @@
   const isClassmate=t=>!!t&&!/^(mini|x|titan)$/.test(t); // 同学（包括看起来像同学的假玩家）
 
   // 鲨鱼巡游：慢悠悠、很威风地绕着整片海游一圈，转身时整条鱼翻面，尾巴微微摆动，身后拖着泡泡，配低沉的鲨鱼声
+  // 鲨鱼转身时露出的正面：迎面游来的鲨鱼，颜色跟着自己的鲨鱼走
+  const sharkFront=c=>`<svg viewBox="0 0 160 124" width="100%" height="100%" aria-hidden="true" style="display:block;overflow:visible"><path d="M80 4 L63 36 L97 36 Z" fill="${c}"/><path d="M42 72 L4 100 L12 80 L40 62 Z" fill="${c}"/><path d="M118 72 L156 100 L148 80 L120 62 Z" fill="${c}"/><ellipse cx="80" cy="66" rx="48" ry="40" fill="${c}"/><ellipse cx="80" cy="96" rx="34" ry="16" fill="#fff"/><path d="M48 78 Q80 112 112 78 Q80 90 48 78 Z" fill="#3a1d3d"/><path d="M56 82 l5 8 l5 -6 l6 9 l5 -8 l6 9 l5 -8 l5 8 l6 -9 l5 6 l5 -8" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="60" cy="54" r="9" fill="#fff"/><circle cx="100" cy="54" r="9" fill="#fff"/><circle cx="62" cy="55" r="4.5" fill="#1d1233"/><circle cx="98" cy="55" r="4.5" fill="#1d1233"/><path d="M50 40 L70 46 M110 40 L90 46" stroke="#1d1233" stroke-width="3.5" stroke-linecap="round"/></svg>`;
   let patrol=null, patrolTrail=0;
   const PATROL_LEG=2300;
   function startPatrol(){
@@ -688,7 +690,7 @@
     setTimeout(()=>{ clearInterval(patrolTrail); patrol=null; draw(); },(patrol.path.length-1)*PATROL_LEG+300);
   }
   function paintPatrol(){
-    const box=el(); if(!box||!patrol) return;
+    const box=el(), d=G().data()||{}; if(!box||!patrol) return;
     const sea=box.querySelector('.oc-sea'), pet=box.querySelector('.oc-me'), art=pet&&pet.querySelector('.oc-art'); if(!sea||!pet||!art) return;
     if(matchMedia('(prefers-reduced-motion:reduce)').matches) return;
     const path=patrol.path, legs=path.length-1, total=legs*PATROL_LEG, el0=Date.now()-patrol.start;
@@ -700,11 +702,20 @@
       const dir=path[i+1][0]>=path[i][0]?1:-1, a=i/legs, b=(i+1)/legs, sw=i%2?-5:5;
       flips.push({offset:Math.min(1,a+.012),transform:`scaleX(${dir}) rotate(${-sw}deg)`,easing:'ease-in-out'});
       flips.push({offset:Math.max(0,b-.03),transform:`scaleX(${dir}) rotate(${sw}deg)`,easing:'ease-in-out'});
-      flips.push({offset:b,transform:`scaleX(.06) rotate(0deg)`});
+      flips.push({offset:Math.max(0,b-.008),transform:`scaleX(0.02) rotate(0deg)`});
     }
     flips.unshift({offset:0,transform:'scaleX(1) rotate(0deg)'}); flips.push({offset:1,transform:'scaleX(1) rotate(0deg)'});
     const mv=pet.animate(moves,{duration:total,fill:'none'}), fl=art.animate(flips,{duration:total,fill:'none'});
     mv.currentTime=el0; fl.currentTime=el0;
+    // 转身那一下：侧面收窄的同时，换成迎面游来的正面，再转回侧面
+    const oldF=pet.querySelector('.oc-front'); if(oldF) oldF.remove();
+    const fr=document.createElement('div'); fr.className='oc-front';
+    fr.style.cssText=`position:absolute;pointer-events:none;z-index:3;opacity:0;left:${art.offsetLeft}px;top:${art.offsetTop}px;width:${art.offsetWidth}px;height:${art.offsetHeight}px`;
+    fr.innerHTML=sharkFront(BODY[(d.pet&&d.pet.colour)||0]||BODY[0]); pet.appendChild(fr);
+    const fk=[{offset:0,opacity:0,transform:'scale(.7)'}];
+    for(let i=1;i<legs;i++){ const b=i/legs; fk.push({offset:b-.022,opacity:0,transform:'scale(.7)'},{offset:b-.006,opacity:1,transform:'scale(1)'},{offset:b+.006,opacity:1,transform:'scale(1)'},{offset:b+.022,opacity:0,transform:'scale(.7)'}); }
+    fk.push({offset:1,opacity:0,transform:'scale(.7)'});
+    const ff=fr.animate(fk,{duration:total,fill:'none'}); ff.currentTime=el0;
     clearInterval(patrolTrail);
     patrolTrail=setInterval(()=>{
       if(!patrol||!pet.isConnected) return clearInterval(patrolTrail);
