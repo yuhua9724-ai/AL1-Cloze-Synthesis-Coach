@@ -604,6 +604,9 @@
   let step=-1;
   const seenKey=()=>'al1_ocean_tour_'+((G().data()||{}).me||'');
   function seen(){ try{ return !!localStorage.getItem(seenKey()); }catch(e){ return false; } }
+  // 引导只在这个学员第一次进海洋时出现：记在账号上（换设备、换网址、清缓存都不会再弹）
+  async function seenOnAccount(){ try{ if(typeof sb==='undefined') return false; const r=await sb.auth.getSession(); const u=r&&r.data&&r.data.session&&r.data.session.user; return !!(u&&u.user_metadata&&u.user_metadata.ocean_tour); }catch(e){ return false; } }
+  function markSeenOnAccount(){ try{ if(typeof sb!=='undefined') sb.auth.updateUser({data:{ocean_tour:1}}).catch(()=>{}); }catch(e){} }
   const ATTACK=3;
   function startTour(){ if(busy) return; clearSneak(); demo=null; target=null; panel=null; step=0; draw(); }
   // 引导里的演习攻击：只播画面和声音，不扣卡、不写数据
@@ -620,7 +623,7 @@
     run.playing=false; run.hit=null; run.done=true; broke=null; busy=false; draw();
   }
   function stopPractice(){ if(!demo) return; if(demo.playing){ busy=false; fierce=null; broke=null; } demo=null; }
-  function endTour(){ stopPractice(); step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); try{ localStorage.setItem(seenKey(),'1'); }catch(e){} const b=el(); if(b) b.scrollTop=0; }
+  function endTour(){ stopPractice(); step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); try{ localStorage.setItem(seenKey(),'1'); }catch(e){} markSeenOnAccount(); const b=el(); if(b) b.scrollTop=0; }
   function paintTour(){
     const box=el(), d=G().data(); if(step<0||!box||!d) return;
     let t=document.getElementById('oc-tour');
@@ -855,7 +858,7 @@
     target=null; panel=null; repairOpen=false; chomp=''; broke=null; fierce=null; clearSneak(); noteFor=null; dmSeen.clear(); dmItems.length=0; dmFirst=true;
     draw();
     await G().refresh(true); draw();
-    const d=G().data(); if(el()&&d&&d.pet&&!seen()) startTour();
+    const d=G().data(); if(el()&&d&&d.pet&&!seen()){ if((d.energy||0)>0||await seenOnAccount()){ try{ localStorage.setItem(seenKey(),'1'); }catch(e){} } else if(el()) startTour(); }
   }
   function close(){ patrol=null; G().ambient(false); hush(); stopPractice(); step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); clearSneak(); const b=el(); if(b) b.remove(); }
   window.Ocean={open,close,draw};
