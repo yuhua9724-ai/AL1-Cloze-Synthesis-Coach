@@ -19,7 +19,7 @@
   .oc-head button{border:0;background:none;color:#fff;font:700 14px 'Outfit',sans-serif;min-height:40px;cursor:pointer}
   .oc-head b{font-size:19px}
   .oc-cards{font-weight:800;font-size:13px;background:#e0245e;border-radius:99px;padding:5px 10px;white-space:nowrap}
-  .oc-sea{position:relative;height:540px;flex:none;overflow:hidden;background:#1fb3e8 url(ocean/bg.jpg) center bottom/cover no-repeat}
+  .oc-sea{position:relative;height:clamp(540px,72vh,780px);flex:none;overflow:hidden;background:#1fb3e8 url(ocean/bg.jpg) center bottom/cover no-repeat}
   .oc-pet{position:absolute;width:28%;display:flex;flex-direction:column;align-items:center;gap:2px;border:3px solid transparent;border-radius:16px;background:none;padding:2px;cursor:pointer;font-family:'Outfit',sans-serif}
   .oc-pet.on{border-color:#e0245e;background:rgba(255,255,255,.18)}
   .oc-me{left:29%;top:44%;width:42%;z-index:1}
@@ -678,51 +678,59 @@
   // 鲨鱼转身时露出的正面：迎面游来的鲨鱼，颜色跟着自己的鲨鱼走
   const sharkFront=c=>`<svg viewBox="0 0 160 124" width="100%" height="100%" aria-hidden="true" style="display:block;overflow:visible"><path d="M80 4 L63 36 L97 36 Z" fill="${c}"/><path d="M42 72 L4 100 L12 80 L40 62 Z" fill="${c}"/><path d="M118 72 L156 100 L148 80 L120 62 Z" fill="${c}"/><ellipse cx="80" cy="66" rx="48" ry="40" fill="${c}"/><ellipse cx="80" cy="96" rx="34" ry="16" fill="#fff"/><path d="M48 78 Q80 112 112 78 Q80 90 48 78 Z" fill="#3a1d3d"/><path d="M56 82 l5 8 l5 -6 l6 9 l5 -8 l6 9 l5 -8 l5 8 l6 -9 l5 6 l5 -8" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="60" cy="54" r="9" fill="#fff"/><circle cx="100" cy="54" r="9" fill="#fff"/><circle cx="62" cy="55" r="4.5" fill="#1d1233"/><circle cx="98" cy="55" r="4.5" fill="#1d1233"/><path d="M50 40 L70 46 M110 40 L90 46" stroke="#1d1233" stroke-width="3.5" stroke-linecap="round"/></svg>`;
   let patrol=null, patrolTrail=0;
-  const PATROL_LEG=2300;
+  const PATROL_LEG=4200, PATROL_TAIL=1400;
+  const patrolTotal=()=>(patrol.path.length-1)*PATROL_LEG+PATROL_TAIL;
   function startPatrol(){
     const box=el(), d=G().data(); if(!box||!d||sneak||busy||patrol) return;
     const sea=box.querySelector('.oc-sea'), pet=box.querySelector('.oc-me'); if(!sea||!pet) return;
     const W=sea.clientWidth, H=sea.clientHeight, cx=pet.offsetLeft+pet.offsetWidth/2, cy=pet.offsetTop+pet.offsetHeight/2, rnd=(a,b)=>a+Math.random()*(b-a);
-    const spots=[[.80,.30],[.22,.42],[.78,.66],[.24,.24],[.70,.46]].map(([fx,fy])=>[Math.round(W*fx+rnd(-18,18)-cx),Math.round(H*fy+rnd(-18,18)-cy)]);
+    const spots=[[.84,.28],[.16,.50],[.80,.74]].map(([fx,fy])=>[Math.round(W*fx+rnd(-20,20)-cx),Math.round(H*fy+rnd(-24,24)-cy)]);
     patrol={path:[[0,0]].concat(spots,[[0,0]]),start:Date.now()};
     G().sfx('rumble');
+    for(let i=1;i<patrol.path.length-1;i++) setTimeout(()=>{ if(patrol) G().sfx('rumble'); },i*PATROL_LEG-1100);
     paintPatrol();
-    setTimeout(()=>{ clearInterval(patrolTrail); patrol=null; draw(); },(patrol.path.length-1)*PATROL_LEG+300);
+    setTimeout(()=>{ clearInterval(patrolTrail); patrol=null; draw(); },patrolTotal()+300);
   }
   function paintPatrol(){
     const box=el(), d=G().data()||{}; if(!box||!patrol) return;
     const sea=box.querySelector('.oc-sea'), pet=box.querySelector('.oc-me'), art=pet&&pet.querySelector('.oc-art'); if(!sea||!pet||!art) return;
     if(matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-    const path=patrol.path, legs=path.length-1, total=legs*PATROL_LEG, el0=Date.now()-patrol.start;
+    const path=patrol.path, legs=path.length-1, total=patrolTotal(), el0=Date.now()-patrol.start;
     if(el0>=total) return;
     pet.style.transition='none';
-    const moves=path.map(([x,y],i)=>({offset:i/legs,transform:`translate(${x}px,${y}px)`,easing:'ease-in-out'}));
-    const flips=[];
+    const o=ms=>Math.max(0,Math.min(1,ms/total));
+    // 慢慢游：每一段 4.2 秒，缓入缓出
+    const moves=path.map(([x,y],i)=>({offset:o(i*PATROL_LEG),transform:`translate(${x}px,${y}px)`,easing:'ease-in-out'}));
+    moves.push({offset:1,transform:'translate(0px,0px)'});
+    // 侧面：转身前 0.7 秒收窄，等正面游过来再翻成另一个方向
+    const flips=[{offset:0,transform:'scaleX(1) rotate(0deg)'}];
     for(let i=0;i<legs;i++){
-      const dir=path[i+1][0]>=path[i][0]?1:-1, a=i/legs, b=(i+1)/legs, sw=i%2?-5:5;
-      flips.push({offset:Math.min(1,a+.012),transform:`scaleX(${dir}) rotate(${-sw}deg)`,easing:'ease-in-out'});
-      flips.push({offset:Math.max(0,b-.03),transform:`scaleX(${dir}) rotate(${sw}deg)`,easing:'ease-in-out'});
-      flips.push({offset:Math.max(0,b-.008),transform:`scaleX(0.02) rotate(0deg)`});
+      const A=i*PATROL_LEG, B=(i+1)*PATROL_LEG, dir=path[i+1][0]>=path[i][0]?1:-1, sw=i%2?-4:4;
+      if(i>0) flips.push({offset:o(A+700),transform:`scaleX(${dir*.02}) rotate(0deg)`});
+      flips.push({offset:o(A+1200),transform:`scaleX(${dir}) rotate(${-sw}deg)`,easing:'ease-in-out'});
+      flips.push({offset:o(B-1200),transform:`scaleX(${dir}) rotate(${sw}deg)`,easing:'ease-in-out'});
+      flips.push({offset:o(B-700),transform:`scaleX(${dir*.02}) rotate(0deg)`});
     }
-    flips.unshift({offset:0,transform:'scaleX(1) rotate(0deg)'}); flips.push({offset:1,transform:'scaleX(1) rotate(0deg)'});
+    flips.push({offset:o(legs*PATROL_LEG+700),transform:'scaleX(.02) rotate(0deg)'},{offset:o(legs*PATROL_LEG+1200),transform:'scaleX(1) rotate(0deg)'},{offset:1,transform:'scaleX(1) rotate(0deg)'});
     const mv=pet.animate(moves,{duration:total,fill:'none'}), fl=art.animate(flips,{duration:total,fill:'none'});
     mv.currentTime=el0; fl.currentTime=el0;
-    // 转身那一下：侧面收窄的同时，换成迎面游来的正面，再转回侧面
+    // 转身时，一条正面的鲨鱼从远处徐徐游过来（越来越大），掠过镜头后缓缓游开，换成另一边
     const oldF=pet.querySelector('.oc-front'); if(oldF) oldF.remove();
     const fr=document.createElement('div'); fr.className='oc-front';
     fr.style.cssText=`position:absolute;pointer-events:none;z-index:3;opacity:0;left:${art.offsetLeft}px;top:${art.offsetTop}px;width:${art.offsetWidth}px;height:${art.offsetHeight}px`;
     fr.innerHTML=sharkFront(BODY[(d.pet&&d.pet.colour)||0]||BODY[0]); pet.appendChild(fr);
-    const fk=[{offset:0,opacity:0,transform:'scale(.7)'}];
-    for(let i=1;i<legs;i++){ const b=i/legs; fk.push({offset:b-.022,opacity:0,transform:'scale(.7)'},{offset:b-.006,opacity:1,transform:'scale(1)'},{offset:b+.006,opacity:1,transform:'scale(1)'},{offset:b+.022,opacity:0,transform:'scale(.7)'}); }
-    fk.push({offset:1,opacity:0,transform:'scale(.7)'});
+    const fk=[{offset:0,opacity:0,transform:'scale(.5)'}];
+    for(let i=1;i<=legs;i++){ const B=i*PATROL_LEG;
+      fk.push({offset:o(B-1400),opacity:0,transform:'scale(.5)'},{offset:o(B-1000),opacity:1,transform:'scale(.75)',easing:'ease-in'},{offset:o(B),opacity:1,transform:'scale(1.7)',easing:'ease-out'},{offset:o(B+1000),opacity:1,transform:'scale(.75)'},{offset:o(B+1400),opacity:0,transform:'scale(.5)'}); }
+    fk.push({offset:1,opacity:0,transform:'scale(.5)'});
     const ff=fr.animate(fk,{duration:total,fill:'none'}); ff.currentTime=el0;
     clearInterval(patrolTrail);
     patrolTrail=setInterval(()=>{
       if(!patrol||!pet.isConnected) return clearInterval(patrolTrail);
-      const a=art.getBoundingClientRect(), o=sea.getBoundingClientRect();
-      const b=document.createElement('div'); b.className='oc-trail'; b.style.left=(a.left+a.width*.15-o.left)+'px'; b.style.top=(a.top+a.height*.5-o.top)+'px';
+      const a=art.getBoundingClientRect(), r=sea.getBoundingClientRect();
+      const b=document.createElement('div'); b.className='oc-trail'; b.style.left=(a.left+a.width*.15-r.left)+'px'; b.style.top=(a.top+a.height*.5-r.top)+'px';
       sea.appendChild(b); setTimeout(()=>b.remove(),700);
-    },160);
+    },260);
   }
   function sneakTarget(d){
     const free=k=>k==='titan'?d.titan.hits<6:(d.hit_today||[]).indexOf(k)<0;
@@ -849,6 +857,6 @@
     await G().refresh(true); draw();
     const d=G().data(); if(el()&&d&&d.pet&&!seen()) startTour();
   }
-  function close(){ G().ambient(false); hush(); stopPractice(); step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); clearSneak(); const b=el(); if(b) b.remove(); }
+  function close(){ patrol=null; G().ambient(false); hush(); stopPractice(); step=-1; const t=document.getElementById('oc-tour'); if(t) t.remove(); clearSneak(); const b=el(); if(b) b.remove(); }
   window.Ocean={open,close,draw};
 })();
