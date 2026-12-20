@@ -7,7 +7,7 @@
   PET_META.reefshark={name:'Shark',colours:COLOURS,styles:[]};
   BODY.forEach((c,i)=>{ PET_ART['reefshark-'+i+'-0']=NPC.shark.split('#4a5578').join(c).replace(/aria-label="[^"]*"/,'aria-label="Shark"'); });
 
-  const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Speed Charge','dash'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible','vanish'],manta:['Belly Flip','flip']};
+  const SKILL={fish:['Turbo Dash','dash'],shark:['Electric Sense','sense'],reefshark:['Speed Charge','dash'],octopus:['Bubble Fart','fart'],jellyfish:['Invisible Sneak Attack','vanish'],manta:['Belly Flip','flip']};
   const FRAMES=[['d',-1],['a',-1],['b',-1],['c',1],['b',1],['a',1],['d',1]];
   const SLOTS=[[4,2],[2,27],[68,30],[38,78],[3,54],[71,53],[36,22]];
   let target=null, panel=null, busy=false, chomp='', broke=null, sneak=null, timers=[], repairOpen=false, fierce=null, demo=null, talk=null, talkTimer=0;
@@ -627,6 +627,8 @@
   function sneakTarget(d){
     const free=k=>k==='titan'?d.titan.hits<6:(d.hit_today||[]).indexOf(k)<0;
     if((target==='mini'||target==='x'||target==='titan')&&free(target)) return target;
+    // 选了同学：能咬就偷袭同学（隐身 → 绕到身后 → 咬伤）；不能咬就告诉她为什么，再改去练习 Roby
+    if(target&&target!==d.me){ const c=choice(d); if(!c.off&&d.cards>0) return target; if(c.off&&c.btn!=='Pick a target') G().toast(c.info.replace(/<[^>]*>/g,''),'soft'); }
     return ['mini','x','titan'].find(free)||null;
   }
   function startSneak(){
@@ -686,7 +688,7 @@
       if(sneak.phase==='swim'||sneak.phase==='ready'){ foe.classList.add('oc-look'); add(foe,'oc-huh','?','i'); }
     }
     if(sneak.phase==='ready'){
-      const has=d.cards>0, b=add(sea,'oc-sneak',has?'\u26A1 Sneak Attack!':'\u{1F0CF} Get a card at S&T','button');
+      const has=d.cards>0, who=(d.others||[]).find(o=>o.id===sneak.to), b=add(sea,'oc-sneak',has?'\u26A1 Sneak Attack'+(who?' on '+who.name:'')+'!':'\u{1F0CF} Get a card at S&T','button');
       b.type='button'; b.onclick=has?strike:()=>{ close(); selectTopicById('synthesis'); };
     }
     if(sneak.phase==='boo'){ add(sea,'oc-say','Boo! \u{1F47B}').setAttribute('role','status'); if(foe) foe.classList.add('oc-scared'); }
