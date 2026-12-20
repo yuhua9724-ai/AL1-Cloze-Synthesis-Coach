@@ -46,7 +46,7 @@
   .oc-halo{width:40px;height:10px;border:4px solid #ffd23f;border-radius:50%;box-shadow:0 0 6px #fff3a0}
   .oc-npc{font-size:9px;background:#525f82;color:#fff;border-radius:99px;padding:1px 5px;margin-right:3px}
   .oc-bite{position:absolute;left:44%;top:calc(50% - 22px);width:20px;height:16px}
-  .oc-badge{position:absolute;right:4px;bottom:0;font-size:17px;font-style:normal}
+  .oc-badge{position:absolute;right:6px;top:4px;font-size:17px;font-style:normal}
   .oc-chomp{position:absolute;left:50%;top:40%;transform:translateX(-50%);z-index:4;white-space:nowrap;font-weight:800;font-size:19px;color:#fff;background:#e0245e;border-radius:99px;padding:8px 18px;animation:seaPop .35s ease-out}
   .oc-dan{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none}
   .oc-dm{position:absolute;left:100%;white-space:nowrap;font:800 14px 'Outfit',sans-serif;color:#fff;text-shadow:0 0 3px #06466b,0 1px 3px #06466b,1px 0 2px #06466b,-1px 0 2px #06466b;animation:ocDan linear both;background:rgba(6,70,107,.28);border-radius:99px;padding:2px 10px}
@@ -281,7 +281,7 @@
     const level=lv(p.energy);
     return `<button type="button" class="oc-pet${mine?' oc-me':''}${!mine&&target===p.id?' on':''}" data-pet="${p.id}"${pos?` style="left:${pos[0]}%;top:${pos[1]}%"`:''}>
       ${level<3?'<span class="oc-halo" title="New player protection"></span>':''}
-      <span class="oc-art">${picture(p)}${p.hurt?woundMark(p)+'<i class="oc-badge">\u{1FA79}</i>':p.shield?'<i class="oc-badge">\u{1F6E1}\uFE0F</i>':''}</span>
+      <span class="oc-art">${picture(p)}${p.hurt?woundMark(p):''}</span>${!p.hurt&&p.shield?'<i class="oc-badge">\u{1F6E1}\uFE0F</i>':''}
       <span class="oc-tag">${mine?'You \u00B7 ':''}${esc(p.name)} \u00B7 Lv ${level}</span></button>`;
   }
 
