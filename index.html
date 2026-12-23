@@ -104,6 +104,13 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 .module-icon{font-size:22px;margin-bottom:6px;}
 .module-name{font-size:14px;font-weight:700;color:var(--text);margin-bottom:2px;}
 .module-count{font-size:11px;color:var(--text-dim);}
+.module-today{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 12px 4px 8px;border-radius:999px;font-size:13px;font-weight:800;background:rgba(120,120,140,0.10);color:var(--text-dim);}
+.module-today:empty{display:none;}
+.module-today svg{width:18px;height:22px;fill:#b9b9c6;}
+.module-today svg .core{fill:#dcdce4;}
+.module-today.lit{background:#fff1de;color:#d96a00;}
+.module-today.lit svg{fill:#ff9600;}
+.module-today.lit svg .core{fill:#ffd43b;}
 .module-card .topic-done-badge{position:absolute;top:12px;right:12px;font-size:12px;color:var(--green);}
 .practice-main{background:linear-gradient(165deg,#fdfefb 0%,var(--dark2) 60%,#f4f7ee 100%);border:1.5px solid rgba(91,65,236,0.15);border-radius:14px;display:flex;flex-direction:column;}
 
@@ -583,12 +590,14 @@ mark.hint-mark{background:#fde68a;color:var(--text);padding:1px 4px;border-radiu
         <div class="module-icon">📝</div>
         <div class="module-name">Comprehension Cloze</div>
         <div class="module-count">15 blanks per passage</div>
+        <div class="module-today" id="today-cloze"></div>
         <span class="topic-done-badge" id="done-cloze"></span>
       </div>
       <div class="module-card topic-synthesis" id="sb-synthesis" onclick="selectTopic(this,'synthesis')">
         <div class="module-icon">🔄</div>
         <div class="module-name">Synthesis &amp; Trans.</div>
         <div class="module-count">5 questions per set</div>
+        <div class="module-today" id="today-synthesis"></div>
         <span class="topic-done-badge" id="done-synthesis"></span>
       </div>
     </div>
@@ -1050,10 +1059,10 @@ async function changePassword(){
 let todayProgress={cloze_done:0,synthesis_done:0,weak_cloze:'',weak_synthesis:''};
 // 每天两个数字，用途不同：
 //   任务量 DAILY_GOAL = 1  → 做到就算今天完成（打卡、徽章、今日任务、进度页）
-//   上限  DAILY_CAP  = 10 → 防滥用的天花板，到了模块卡片变灰
+//   上限  DAILY_CAP  = 学生 6 → 每天最多能做几篇/几组，到了模块卡片变灰
 // 试用生两者都是 2（试用题库共 6 篇分 3 天，没有多练的余地）
 const DAILY_GOAL=1;
-const STUDENT_DAILY_CAP=3;
+const STUDENT_DAILY_CAP=6;
 const TRIAL_DAILY_CAP=2;
 function isTrialUser(){ return currentUser?.role==='tester'||currentUser?.role==='test'; }
 function getDailyGoals(){ return{cloze:DAILY_GOAL, synthesis:DAILY_GOAL*ST_PER_SESSION}; }
@@ -1130,6 +1139,14 @@ function updateProgressBars(){
     document.getElementById('dp-'+t+'-txt').textContent=done>=target?'✅ Done':showDone+'/'+showTarget;
     const badge=document.getElementById('done-'+t);
     if(badge)badge.textContent=done>=target?'✅':'';
+    // 模块卡片上的小火苗：今天完成了几篇 / 几组。做到 1 就点亮，不显示上限（免得学生以为要做满）
+    const todayEl=document.getElementById('today-'+t);
+    if(todayEl){
+      const word=t==='synthesis'?'set':'passage';
+      todayEl.classList.toggle('lit',showDone>0);
+      todayEl.innerHTML='<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 0C12 5 19 8 19 15a9 9 0 0 1-18 0c0-4 2-6 4-8 0 2 1 3 2 4C7 7 8 3 10 0Z"/><path class="core" d="M10 12c2 3 4 4.500 4 7a4 4 0 0 1-8 0c0-2.500 2-4 4-7Z"/></svg>'
+        +'<span>'+showDone+' '+word+(showDone===1?'':'s')+' done today</span>';
+    }
     // 到了上限（不是任务量）才变灰 —— 做完 2 篇还能继续练到 10 篇
     const modCard=document.getElementById('sb-'+t);
     if(modCard){
