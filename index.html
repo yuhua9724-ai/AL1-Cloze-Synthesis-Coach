@@ -104,6 +104,7 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 .module-icon{font-size:22px;margin-bottom:6px;}
 .module-name{font-size:14px;font-weight:700;color:var(--text);margin-bottom:2px;}
 .module-count{font-size:11px;color:var(--text-dim);}
+.module-today{font-size:13px;font-weight:800;margin-top:6px;color:var(--text);}
 .module-card .topic-done-badge{position:absolute;top:12px;right:12px;font-size:12px;color:var(--green);}
 .practice-main{background:linear-gradient(165deg,#fdfefb 0%,var(--dark2) 60%,#f4f7ee 100%);border:1.5px solid rgba(91,65,236,0.15);border-radius:14px;display:flex;flex-direction:column;}
 
@@ -583,12 +584,14 @@ mark.hint-mark{background:#fde68a;color:var(--text);padding:1px 4px;border-radiu
         <div class="module-icon">📝</div>
         <div class="module-name">Comprehension Cloze</div>
         <div class="module-count">15 blanks per passage</div>
+        <div class="module-today" id="today-cloze"></div>
         <span class="topic-done-badge" id="done-cloze"></span>
       </div>
       <div class="module-card topic-synthesis" id="sb-synthesis" onclick="selectTopic(this,'synthesis')">
         <div class="module-icon">🔄</div>
         <div class="module-name">Synthesis &amp; Trans.</div>
         <div class="module-count">5 questions per set</div>
+        <div class="module-today" id="today-synthesis"></div>
         <span class="topic-done-badge" id="done-synthesis"></span>
       </div>
     </div>
@@ -1130,6 +1133,9 @@ function updateProgressBars(){
     document.getElementById('dp-'+t+'-txt').textContent=done>=target?'✅ Done':showDone+'/'+showTarget;
     const badge=document.getElementById('done-'+t);
     if(badge)badge.textContent=done>=target?'✅':'';
+    // 模块卡片上写今天一共做了几篇 / 几组（打卡达标后也照样往上数）
+    const todayEl=document.getElementById('today-'+t);
+    if(todayEl)todayEl.textContent='Done today: '+showDone+' / '+Math.round(cap[t]/unit)+(t==='synthesis'?' sets':' passages');
     // 到了上限（不是任务量）才变灰 —— 做完 2 篇还能继续练到 10 篇
     const modCard=document.getElementById('sb-'+t);
     if(modCard){
