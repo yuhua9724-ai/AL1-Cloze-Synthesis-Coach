@@ -104,6 +104,7 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 .module-icon{font-size:22px;margin-bottom:6px;}
 .module-name{font-size:14px;font-weight:700;color:var(--text);margin-bottom:2px;}
 .module-count{font-size:11px;color:var(--text-dim);}
+.module-acc{margin-top:6px;font-weight:700;}
 .module-today{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 12px 4px 8px;border-radius:999px;font-size:13px;font-weight:800;background:rgba(120,120,140,0.10);color:var(--text-dim);}
 .module-today:empty{display:none;}
 .module-today svg{width:18px;height:22px;fill:#b9b9c6;}
@@ -113,17 +114,6 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 .module-today.lit svg .core{fill:#ffd43b;}
 .module-card .topic-done-badge{position:absolute;top:12px;right:12px;font-size:12px;color:var(--green);}
 .practice-main{background:linear-gradient(165deg,#fdfefb 0%,var(--dark2) 60%,#f4f7ee 100%);border:1.5px solid rgba(91,65,236,0.15);border-radius:14px;display:flex;flex-direction:column;}
-
-/* DAILY PROGRESS BAR */
-.daily-progress-bar{padding:10px 16px;background:var(--dark3);border-bottom:1px solid rgba(91,65,236,0.08);}
-.dp-title{font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;}
-.dp-tracks{display:flex;gap:8px;flex-wrap:wrap;}
-.dp-track{flex:1;min-width:80px;}
-.dp-track-label{font-size:11px;color:var(--text-dim);margin-bottom:3px;display:flex;justify-content:space-between;}
-.dp-bar-bg{background:var(--dark4);border-radius:4px;height:6px;overflow:hidden;}
-.dp-bar-fill{height:6px;border-radius:4px;transition:width 0.5s ease;}
-.dp-bar-fill.cloze{background:var(--gold);}
-.dp-bar-fill.synthesis{background:var(--gold-dim);}
 
 /* CHAT */
 .chat-wrap{display:flex;flex-direction:column;}
@@ -318,11 +308,6 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
   .btn-logout{font-size:11px;padding:4px 8px;}
   .tabnav-btn{font-size:12px;padding:10px 6px;}
   .app-body-stacked{padding:12px;}
-  .daily-progress-bar{padding:10px 12px;}
-  .dp-title{font-size:11px;margin-bottom:6px;}
-  .dp-tracks{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
-  .dp-track{padding:7px 9px;}
-  .dp-track-label{font-size:11px;}
   .chat-header{padding:10px 14px;}
   .chat-header h2{font-size:15px;}
   .btn-report{font-size:11px;padding:4px 7px;margin-left:4px;}
@@ -385,12 +370,6 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 .st-keyword{display:inline-block;font-size:14px;font-weight:600;color:var(--gold-dim);padding:0 6px;vertical-align:middle;}
 
 /* ── HOME PAGE WIDGETS ── */
-.stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
-.stat-card{background:var(--dark2);border:1px solid rgba(91,65,236,0.1);border-radius:12px;padding:13px 8px;text-align:center;}
-.stat-num{font-size:21px;font-weight:800;color:var(--text);line-height:1;}
-.stat-label{font-size:9px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-dim);margin-top:3px;}
-@media(max-width:480px){.stats-bar{grid-template-columns:1fr 1fr;}.stat-num{font-size:18px;}}
-
 /* Streak */
 .streak-widget{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#fff7e6,#ffedd5);border:1.5px solid #fbbf24;border-radius:var(--radius);padding:11px 16px;margin-bottom:12px;font-size:14px;font-weight:700;color:#92400e;}
 .streak-widget .streak-num{font-size:20px;font-weight:800;color:#d97706;}
@@ -589,43 +568,22 @@ mark.hint-mark{background:#fde68a;color:var(--text);padding:1px 4px;border-radiu
       <div class="module-card active" id="sb-cloze" onclick="selectTopic(this,'cloze')">
         <div class="module-icon">📝</div>
         <div class="module-name">Comprehension Cloze</div>
-        <div class="module-count">15 blanks per passage</div>
+        <div class="module-count module-acc" id="acc-cloze">Accuracy today: —</div>
         <div class="module-today" id="today-cloze"></div>
         <span class="topic-done-badge" id="done-cloze"></span>
       </div>
       <div class="module-card topic-synthesis" id="sb-synthesis" onclick="selectTopic(this,'synthesis')">
         <div class="module-icon">🔄</div>
         <div class="module-name">Synthesis &amp; Trans.</div>
-        <div class="module-count">5 questions per set</div>
+        <div class="module-count module-acc" id="acc-synthesis">Accuracy today: —</div>
         <div class="module-today" id="today-synthesis"></div>
         <span class="topic-done-badge" id="done-synthesis"></span>
       </div>
     </div>
 
-    <div class="stats-bar">
-      <div class="stat-card"><div class="stat-num" id="stat-today">0</div><div class="stat-label">Today's Qs</div></div>
-      <div class="stat-card"><div class="stat-num" id="stat-sessions">0</div><div class="stat-label">Sessions</div></div>
-      <div class="stat-card"><div class="stat-num" id="stat-accuracy">—</div><div class="stat-label">Accuracy</div></div>
-      <div class="stat-card"><div class="stat-num" id="stat-quota">0/4</div><div class="stat-label">Daily Task</div></div>
-    </div>
     <div id="mini-leaderboard" style="margin-bottom:14px"></div>
 
     <div class="practice-main">
-      <!-- DAILY PROGRESS -->
-      <div class="daily-progress-bar" id="daily-bar">
-        <div class="dp-title">📅 Today's Tasks</div>
-        <div class="dp-tracks">
-          <div class="dp-track" id="task-cloze" onclick="selectTopicById('cloze')" style="cursor:pointer;">
-            <div class="dp-track-label"><span>📝 Cloze</span><span id="dp-cloze-txt">0/5</span></div>
-            <div class="dp-bar-bg"><div class="dp-bar-fill cloze" id="dp-cloze-bar" style="width:0%"></div></div>
-          </div>
-          <div class="dp-track" id="task-synthesis" onclick="selectTopicById('synthesis')" style="cursor:pointer;">
-            <div class="dp-track-label"><span>🔄 S&amp;T</span><span id="dp-synthesis-txt">0/5</span></div>
-            <div class="dp-bar-bg"><div class="dp-bar-fill synthesis" id="dp-synthesis-bar" style="width:0%"></div></div>
-          </div>
-        </div>
-      </div>
-
       <div class="chat-wrap">
         <div class="chat-header">
           <h2 id="chat-title">Comprehension Cloze</h2>
@@ -1131,12 +1089,15 @@ function updateProgressBars(){
   ['cloze','synthesis'].forEach(t=>{
     const done=todayProgress[t+'_done']||0;
     const target=tp[t];
-    const pct=Math.min(100,Math.round(done/target*100));
     // S&T 底层存题数，显示时换成套数 —— 跟 Cloze 的篇数同一个单位感
     const unit=t==='synthesis'?ST_PER_SESSION:1;
     const showDone=Math.floor(done/unit), showTarget=Math.round(target/unit);
-    document.getElementById('dp-'+t+'-bar').style.width=pct+'%';
-    document.getElementById('dp-'+t+'-txt').textContent=done>=target?'✅ Done':showDone+'/'+showTarget;
+    // 卡片上的今日正确率：Cloze 和 S&T 各算各的
+    const accEl=document.getElementById('acc-'+t);
+    if(accEl){
+      const n=todayProgress[t+'_attempted']||0;
+      accEl.textContent='Accuracy today: '+(n?Math.round((todayProgress[t+'_correct']||0)/n*100)+'%':'—');
+    }
     const badge=document.getElementById('done-'+t);
     if(badge)badge.textContent=done>=target?'✅':'';
     // 模块卡片上的小火苗：今天完成了几篇 / 几组。做到 1 就点亮，不显示上限（免得学生以为要做满）
@@ -1152,11 +1113,6 @@ function updateProgressBars(){
     if(modCard){
       if(done>=cap[t]){modCard.classList.add('locked');modCard.classList.remove('active');}
       else modCard.classList.remove('locked');
-    }
-    const card=document.getElementById('task-'+t);
-    if(card){
-      card.style.borderColor=done>=target?'rgba(74,222,128,0.4)':'rgba(91,65,236,0.12)';
-      card.style.background=done>=target?'rgba(74,222,128,0.1)':'var(--dark2)';
     }
   });
 }
@@ -4187,32 +4143,8 @@ async function askClaude(forcedMsg,countProgress){
 // HOME PAGE WIDGETS
 // ══════════════════════════════════════════════════════════
 
-// ── Stats Bar ─────────────────────────────────────────────
+// ── Home refresh ──────────────────────────────────────────
 function updateStatsBar(){
-  const t=todayProgress;
-  const totalAttempted=(t.cloze_attempted||0)+(t.synthesis_attempted||0);
-  const totalCorrect=(t.cloze_correct||0)+(t.synthesis_correct||0);
-  // Cloze 存的是篇数，S&T 存的是题数 —— 先把 S&T 换算成套数再相加，不混单位
-  const stSetsDone=Math.floor((t.synthesis_done||0)/ST_PER_SESSION);
-  const totalSessions=(t.cloze_done||0)+stSetsDone;
-  const acc=totalAttempted>0?Math.round(totalCorrect/totalAttempted*100)+'%':'—';
-  // 这一格看的是今日任务（2 篇 + 2 套），不是防滥用的上限
-  const _g=getDailyGoals();
-  const goalCloze=_g.cloze, goalSt=Math.round(_g.synthesis/ST_PER_SESSION);
-  const TASK_TOTAL=goalCloze+goalSt;
-  const taskDone=Math.min(t.cloze_done||0,goalCloze)+Math.min(stSetsDone,goalSt);
-
-  const elToday=document.getElementById('stat-today');
-  const elSess=document.getElementById('stat-sessions');
-  const elAcc=document.getElementById('stat-accuracy');
-  const elQuota=document.getElementById('stat-quota');
-  if(elToday)elToday.textContent=totalAttempted;
-  if(elSess)elSess.textContent=totalSessions;
-  if(elAcc)elAcc.textContent=acc;
-  if(elQuota){
-    elQuota.textContent=`${taskDone}/${TASK_TOTAL}`;
-    elQuota.style.color=taskDone>=TASK_TOTAL?'var(--green)':'';
-  }
   renderDailyTask();
   renderContinueCta();
 }
