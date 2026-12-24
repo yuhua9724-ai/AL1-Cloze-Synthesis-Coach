@@ -104,6 +104,7 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 .module-icon{font-size:22px;margin-bottom:6px;}
 .module-name{font-size:14px;font-weight:700;color:var(--text);margin-bottom:2px;}
 .module-count{font-size:11px;color:var(--text-dim);}
+.module-acc{margin-top:6px;font-weight:700;}
 .module-today{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 12px 4px 8px;border-radius:999px;font-size:13px;font-weight:800;background:rgba(120,120,140,0.10);color:var(--text-dim);}
 .module-today:empty{display:none;}
 .module-today svg{width:18px;height:22px;fill:#b9b9c6;}
@@ -418,9 +419,7 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 /* Today's Mission */
 .daily-task-wrap{background:linear-gradient(135deg,#1a1035 0%,#2d1f6e 100%);border-radius:var(--radius);padding:18px 20px;margin-bottom:14px;position:relative;overflow:hidden;}
 .daily-task-wrap::before{content:'';position:absolute;top:-30px;right:-30px;width:100px;height:100px;background:rgba(255,255,255,0.04);border-radius:50%;}
-.daily-task-title{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,0.5);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
-.daily-acc{letter-spacing:0.5px;white-space:nowrap;position:relative;}
-.daily-acc b{font-size:20px;color:#fff;margin-left:6px;letter-spacing:0;}
+.daily-task-title{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,0.5);margin-bottom:12px;}
 .daily-task-items{display:flex;flex-direction:column;gap:10px;}
 .daily-task-item{display:flex;align-items:center;gap:10px;cursor:pointer;}
 .task-check{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,0.25);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;transition:all 0.3s;}
@@ -570,6 +569,7 @@ mark.hint-mark{background:#fde68a;color:var(--text);padding:1px 4px;border-radiu
         <div class="module-icon">📝</div>
         <div class="module-name">Comprehension Cloze</div>
         <div class="module-count">15 blanks per passage</div>
+        <div class="module-count module-acc" id="acc-cloze">Accuracy today: —</div>
         <div class="module-today" id="today-cloze"></div>
         <span class="topic-done-badge" id="done-cloze"></span>
       </div>
@@ -577,6 +577,7 @@ mark.hint-mark{background:#fde68a;color:var(--text);padding:1px 4px;border-radiu
         <div class="module-icon">🔄</div>
         <div class="module-name">Synthesis &amp; Trans.</div>
         <div class="module-count">5 questions per set</div>
+        <div class="module-count module-acc" id="acc-synthesis">Accuracy today: —</div>
         <div class="module-today" id="today-synthesis"></div>
         <span class="topic-done-badge" id="done-synthesis"></span>
       </div>
@@ -1093,6 +1094,12 @@ function updateProgressBars(){
     // S&T 底层存题数，显示时换成套数 —— 跟 Cloze 的篇数同一个单位感
     const unit=t==='synthesis'?ST_PER_SESSION:1;
     const showDone=Math.floor(done/unit), showTarget=Math.round(target/unit);
+    // 卡片上的今日正确率：Cloze 和 S&T 各算各的
+    const accEl=document.getElementById('acc-'+t);
+    if(accEl){
+      const n=todayProgress[t+'_attempted']||0;
+      accEl.textContent='Accuracy today: '+(n?Math.round((todayProgress[t+'_correct']||0)/n*100)+'%':'—');
+    }
     const badge=document.getElementById('done-'+t);
     if(badge)badge.textContent=done>=target?'✅':'';
     // 模块卡片上的小火苗：今天完成了几篇 / 几组。做到 1 就点亮，不显示上限（免得学生以为要做满）
@@ -4138,14 +4145,7 @@ async function askClaude(forcedMsg,countProgress){
 // HOME PAGE WIDGETS
 // ══════════════════════════════════════════════════════════
 
-// ── 首页数字 ──────────────────────────────────────────────
-// 今天的正确率显示在 Today's Mission 色块里
-function todayAccuracy(){
-  const t=todayProgress;
-  const n=(t.cloze_attempted||0)+(t.synthesis_attempted||0);
-  const ok=(t.cloze_correct||0)+(t.synthesis_correct||0);
-  return n>0?Math.round(ok/n*100)+'%':'—';
-}
+// ── Home refresh ──────────────────────────────────────────
 function updateStatsBar(){
   renderDailyTask();
   renderContinueCta();
@@ -4161,13 +4161,13 @@ function renderDailyTask(){
   const allDone=clozeDone&&synthDone&&mistakesDone&&_pendingMistakesCount>=0;
 
   if(allDone){
-    el.innerHTML=`<div class="daily-complete-wrap"><div class="daily-medal">🏆</div><div class="daily-complete-title">Today's Mission Complete!</div><div class="daily-complete-sub">Cloze ✅ · Synthesis ✅ · Mistakes ✅</div><div class="daily-complete-sub">Accuracy today: <b>${todayAccuracy()}</b></div></div>`;
+    el.innerHTML=`<div class="daily-complete-wrap"><div class="daily-medal">🏆</div><div class="daily-complete-title">Today's Mission Complete!</div><div class="daily-complete-sub">Cloze ✅ · Synthesis ✅ · Mistakes ✅</div></div>`;
     return;
   }
 
   const mistakesText=_pendingMistakesCount<0?'—':(_pendingMistakesCount>0?_pendingMistakesCount+' left':'Clear!');
   el.innerHTML=`<div class="daily-task-wrap">
-    <div class="daily-task-title"><span>📋 Today's Mission</span><span class="daily-acc">Accuracy <b>${todayAccuracy()}</b></span></div>
+    <div class="daily-task-title">📋 Today's Mission</div>
     <div class="daily-task-items">
       <div class="daily-task-item" onclick="selectTopicById('cloze')">
         <div class="task-check ${clozeDone?'done':''}"><span>${clozeDone?'✓':''}</span></div>
