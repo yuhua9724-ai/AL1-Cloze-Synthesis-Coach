@@ -369,12 +369,6 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 .st-keyword{display:inline-block;font-size:14px;font-weight:600;color:var(--gold-dim);padding:0 6px;vertical-align:middle;}
 
 /* ── HOME PAGE WIDGETS ── */
-.stats-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
-.stat-card{background:var(--dark2);border:1px solid rgba(91,65,236,0.1);border-radius:12px;padding:13px 8px;text-align:center;}
-.stat-num{font-size:21px;font-weight:800;color:var(--text);line-height:1;}
-.stat-label{font-size:9px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-dim);margin-top:3px;}
-@media(max-width:480px){.stat-num{font-size:18px;}}
-
 /* Streak */
 .streak-widget{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#fff7e6,#ffedd5);border:1.5px solid #fbbf24;border-radius:var(--radius);padding:11px 16px;margin-bottom:12px;font-size:14px;font-weight:700;color:#92400e;}
 .streak-widget .streak-num{font-size:20px;font-weight:800;color:#d97706;}
@@ -424,7 +418,9 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 /* Today's Mission */
 .daily-task-wrap{background:linear-gradient(135deg,#1a1035 0%,#2d1f6e 100%);border-radius:var(--radius);padding:18px 20px;margin-bottom:14px;position:relative;overflow:hidden;}
 .daily-task-wrap::before{content:'';position:absolute;top:-30px;right:-30px;width:100px;height:100px;background:rgba(255,255,255,0.04);border-radius:50%;}
-.daily-task-title{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,0.5);margin-bottom:12px;}
+.daily-task-title{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,0.5);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.daily-acc{letter-spacing:0.5px;white-space:nowrap;position:relative;}
+.daily-acc b{font-size:20px;color:#fff;margin-left:6px;letter-spacing:0;}
 .daily-task-items{display:flex;flex-direction:column;gap:10px;}
 .daily-task-item{display:flex;align-items:center;gap:10px;cursor:pointer;}
 .task-check{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,0.25);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;transition:all 0.3s;}
@@ -586,11 +582,6 @@ mark.hint-mark{background:#fde68a;color:var(--text);padding:1px 4px;border-radiu
       </div>
     </div>
 
-    <div class="stats-bar">
-      <div class="stat-card"><div class="stat-num" id="stat-today">0</div><div class="stat-label">Today's Qs</div></div>
-      <div class="stat-card"><div class="stat-num" id="stat-sessions">0</div><div class="stat-label">Sessions</div></div>
-      <div class="stat-card"><div class="stat-num" id="stat-accuracy">—</div><div class="stat-label">Accuracy</div></div>
-    </div>
     <div id="mini-leaderboard" style="margin-bottom:14px"></div>
 
     <div class="practice-main">
@@ -4147,21 +4138,15 @@ async function askClaude(forcedMsg,countProgress){
 // HOME PAGE WIDGETS
 // ══════════════════════════════════════════════════════════
 
-// ── Stats Bar ─────────────────────────────────────────────
-function updateStatsBar(){
+// ── 首页数字 ──────────────────────────────────────────────
+// 今天的正确率显示在 Today's Mission 色块里
+function todayAccuracy(){
   const t=todayProgress;
-  const totalAttempted=(t.cloze_attempted||0)+(t.synthesis_attempted||0);
-  const totalCorrect=(t.cloze_correct||0)+(t.synthesis_correct||0);
-  // Cloze 存的是篇数，S&T 存的是题数 —— 先把 S&T 换算成套数再相加，不混单位
-  const stSetsDone=Math.floor((t.synthesis_done||0)/ST_PER_SESSION);
-  const totalSessions=(t.cloze_done||0)+stSetsDone;
-  const acc=totalAttempted>0?Math.round(totalCorrect/totalAttempted*100)+'%':'—';
-  const elToday=document.getElementById('stat-today');
-  const elSess=document.getElementById('stat-sessions');
-  const elAcc=document.getElementById('stat-accuracy');
-  if(elToday)elToday.textContent=totalAttempted;
-  if(elSess)elSess.textContent=totalSessions;
-  if(elAcc)elAcc.textContent=acc;
+  const n=(t.cloze_attempted||0)+(t.synthesis_attempted||0);
+  const ok=(t.cloze_correct||0)+(t.synthesis_correct||0);
+  return n>0?Math.round(ok/n*100)+'%':'—';
+}
+function updateStatsBar(){
   renderDailyTask();
   renderContinueCta();
 }
@@ -4176,13 +4161,13 @@ function renderDailyTask(){
   const allDone=clozeDone&&synthDone&&mistakesDone&&_pendingMistakesCount>=0;
 
   if(allDone){
-    el.innerHTML=`<div class="daily-complete-wrap"><div class="daily-medal">🏆</div><div class="daily-complete-title">Today's Mission Complete!</div><div class="daily-complete-sub">Cloze ✅ · Synthesis ✅ · Mistakes ✅</div></div>`;
+    el.innerHTML=`<div class="daily-complete-wrap"><div class="daily-medal">🏆</div><div class="daily-complete-title">Today's Mission Complete!</div><div class="daily-complete-sub">Cloze ✅ · Synthesis ✅ · Mistakes ✅</div><div class="daily-complete-sub">Accuracy today: <b>${todayAccuracy()}</b></div></div>`;
     return;
   }
 
   const mistakesText=_pendingMistakesCount<0?'—':(_pendingMistakesCount>0?_pendingMistakesCount+' left':'Clear!');
   el.innerHTML=`<div class="daily-task-wrap">
-    <div class="daily-task-title">📋 Today's Mission</div>
+    <div class="daily-task-title"><span>📋 Today's Mission</span><span class="daily-acc">Accuracy <b>${todayAccuracy()}</b></span></div>
     <div class="daily-task-items">
       <div class="daily-task-item" onclick="selectTopicById('cloze')">
         <div class="task-check ${clozeDone?'done':''}"><span>${clozeDone?'✓':''}</span></div>
