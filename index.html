@@ -2678,7 +2678,9 @@ async function loadQuestionsFromDB(type) {
         candidates = priorityIds.concat(normalIds);
       }
       if (!candidates.length) { poolEmpty.synthesis = true; return; }
-      const rows = await fetchRowsByIds('synthesis_questions', candidates.slice(0, 5));
+      const rows = await fetchRowsByIds('synthesis_questions', candidates.slice(0,
+        // 试用生每天一共 5 题：中途离开再回来，只给剩下的题数
+        isTrial ? Math.max(0, getDailyLimits().synthesis - (todayProgress.synthesis_done||0)) : 5));
       if (rows.length) { dbQuestions.synthesis = rows; dbLoaded.synthesis = true; }
     }
   } catch(e) {
@@ -2824,7 +2826,7 @@ async function startDBSession(type) {
     stCorrect = 0;
     stSubmittedCount = 0;
     setChatInputVisible(false);
-    const greeting = `Hi ${currentUser?.display||'there'}! Ready to practise **Synthesis & Transformation**? Here are your 5 questions — submit each one as you go! 💪`;
+    const greeting = `Hi ${currentUser?.display||'there'}! Ready to practise **Synthesis & Transformation**? Here ${qs.length===1?'is your 1 question':'are your '+qs.length+' questions'} — submit each one as you go! 💪`;
     addMessage('ai', greeting);
     chatHistory.push({role:'assistant', content: greeting});
     const msgText = formatAllSTQuestions(qs);
