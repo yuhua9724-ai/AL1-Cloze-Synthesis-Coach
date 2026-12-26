@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 注册
 // 学生填：电话号码、孩子名字、密码、邀请码
-// 服务器决定：身份 = tester、试用 3 天、推荐关系
+// 服务器决定：身份 = tester、试用 7 天、推荐关系
 // 学生的浏览器填不到那几个格子，所以改不了自己的身份和到期日。
 // ══════════════════════════════════════════════════════════════
 
@@ -80,7 +80,7 @@ export default async function handler(req, res) {
         role: 'tester',              // 一律试用，学生改不了
         level: 'P6',
         start_date: today,
-        expiry: addDays(today, 3),   // 3 天试用，从今天算起
+        expiry: addDays(today, 6),   // 7 天试用：今天算第 1 天，到第 7 天当天仍可登入
         daily_limit: 5,
         referred_by: referrerId,
         referral_settled: false,
