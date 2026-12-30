@@ -508,7 +508,7 @@ mark.hint-mark{background:#fde68a;color:var(--text);padding:1px 4px;border-radiu
     <div id="signup-form-inner">
       <div class="signup-title">
         <h3>Create Trial Account</h3>
-        <p>7-day free access · A referral code is required</p>
+        <p>30-day free access · An invitation code is required</p>
       </div>
       <div class="login-field">
         <label>Phone / Username</label>
@@ -1018,10 +1018,13 @@ let todayProgress={cloze_done:0,synthesis_done:0,weak_cloze:'',weak_synthesis:''
 // 每天两个数字，用途不同：
 //   任务量 DAILY_GOAL = 1  → 做到就算今天完成（打卡、徽章、今日任务、进度页）
 //   上限  DAILY_CAP  = 学生 6 → 每天最多能做几篇/几组，到了模块卡片变灰
-// 试用生每天上限 1（试用题库 7 篇 + 7 组，分 7 天）
+// 试用生每天上限 1（试用题库 30 篇 + 30 组，分 30 天）
 const DAILY_GOAL=1;
 const STUDENT_DAILY_CAP=6;
 const TRIAL_DAILY_CAP=1;
+// 只有这两个邀请码能带来免费试用（api/signup.js 里有同一份）
+const FREE_TRIAL_CODES=['REF-U75K','REF-M2N7'];
+function canInvite(){ return FREE_TRIAL_CODES.includes(currentUser?.referral_code); }
 function isTrialUser(){ return currentUser?.role==='tester'||currentUser?.role==='test'; }
 function getDailyGoals(){ return{cloze:DAILY_GOAL, synthesis:DAILY_GOAL*ST_PER_SESSION}; }
 function getDailyLimits(){
@@ -2078,14 +2081,14 @@ async function loadAccountPage(){
     }
 
     // ── Referral code banner FIRST (same as home page) ──
-    if(isStudent&&currentUser.referral_code){
+    if(isStudent&&canInvite()){
       const code=currentUser.referral_code;
       el.innerHTML=replyBannerHtml+`<div class="invite-banner" style="margin-bottom:14px;">
         <div class="invite-banner-header">
           <div class="invite-banner-icon" style="font-size:40px;">🎁</div>
           <div>
             <div class="invite-banner-title">Share AL1 with friends</div>
-            <div class="invite-banner-desc">Friends get a 7-day free trial · You earn credits when they upgrade</div>
+            <div class="invite-banner-desc">Friends get a 30-day free trial · You earn credits when they upgrade</div>
           </div>
         </div>
         <div class="invite-banner-row">
@@ -2100,7 +2103,7 @@ async function loadAccountPage(){
     }else if(currentUser.role==='tester'){
       el.innerHTML=replyBannerHtml+`<div style="background:rgba(224,92,58,0.06);border:1.5px solid rgba(224,92,58,0.25);border-radius:12px;padding:14px;margin-bottom:14px;">
         <div style="font-size:14px;font-weight:700;color:#c05a00;margin-bottom:6px;">🔖 Trial Member</div>
-        <p style="font-size:13px;color:var(--text-dim);line-height:1.6;">You're on a 7-day trial. Contact your teacher to upgrade to a full Student plan.</p>
+        <p style="font-size:13px;color:var(--text-dim);line-height:1.6;">You're on a free trial. Contact your teacher to upgrade to a full Student plan.</p>
       </div>`;
     }else{el.innerHTML=replyBannerHtml;}
 
@@ -4405,14 +4408,14 @@ async function renderMiniLeaderboard(){
 // ── Invite Banner ─────────────────────────────────────────
 function loadInviteBanner(){
   const slot=document.getElementById('invite-banner-slot');if(!slot)return;
-  if(!currentUser||currentUser.role!=='student'||!currentUser.referral_code){slot.innerHTML='';return;}
+  if(!currentUser||currentUser.role!=='student'||!canInvite()){slot.innerHTML='';return;}
   const code=currentUser.referral_code;
   slot.innerHTML=`<div class="invite-banner">
     <div class="invite-banner-header">
       <div class="invite-banner-icon">🎁</div>
       <div>
         <div class="invite-banner-title">Share AL1 with friends</div>
-        <div class="invite-banner-desc">Friends get a 7-day free trial · You earn credits when they upgrade</div>
+        <div class="invite-banner-desc">Friends get a 30-day free trial · You earn credits when they upgrade</div>
       </div>
     </div>
     <div class="invite-banner-row">
@@ -4433,7 +4436,7 @@ function copyInviteCode(code){
 
 function shareInviteCode(code){
   const appUrl='https://al1-cloze-synthesis-coach.vercel.app';
-  const text=`Try AL1 Cloze & Synthesis Coach free for 7 days!\n🔑 Referral code: ${code}\n${appUrl}`;
+  const text=`Try AL1 Cloze & Synthesis Coach free for 30 days!\n🔑 Referral code: ${code}\n${appUrl}`;
   if(navigator.share){navigator.share({title:'AL1 Cloze & Synthesis Coach',text}).catch(()=>{});}
   else{navigator.clipboard.writeText(text).then(()=>showToast('Invite message copied — paste it to a friend!')).catch(()=>{const el=document.createElement('textarea');el.value=text;document.body.appendChild(el);el.select();document.execCommand('copy');document.body.removeChild(el);showToast('Invite message copied — paste it to a friend!');});}
 }
