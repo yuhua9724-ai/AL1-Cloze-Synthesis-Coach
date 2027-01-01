@@ -3637,7 +3637,15 @@ function stAssembleFromLine(segs, values){
   var out = [], vi = 0;
   for (var i = 0; i < segs.length; i++){
     if (segs[i].type === 'text') out.push(segs[i].value);
-    else out.push((values[vi++] || '').trim());
+    else {
+      var v = (values[vi++] || '').trim();
+      // 后面紧接着印好的小写词（unless / due to …）时，学生在这个空末尾多打的句号忽略不计
+      var next = segs[i + 1];
+      if (next && next.type === 'text' && /^[a-z]/.test(next.value) && !/(\b[A-Za-z]\.[A-Za-z]|\betc)\.$/.test(v)) {
+        v = v.replace(/[.\u3002\uff0e\s]+$/, '');
+      }
+      out.push(v);
+    }
   }
   var joined = out.join(' ').replace(/\s+/g, ' ').replace(/\s+([,.!?;:])/g, '$1').trim();
   // 学生看不到印好的标点时，容易自己在空格里也打一个，导致标点连在一起重复了（比如 "Tom,, as well as"）——
